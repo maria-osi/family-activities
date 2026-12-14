@@ -98,7 +98,7 @@ def compose_llm_consent_request(
 ) -> RichMessage:
     buttons = (
         MessageButton(
-            f"Confirmo cuenta comercial y DPA de {provider.public_name}",
+            f"Añadir token de {provider.public_name}",
             CONSENT_LLM_KEY,
         ),
         MessageButton("Cancelar" if can_cancel else "Volver", SKIP_KEY_KEY),
@@ -107,17 +107,33 @@ def compose_llm_consent_request(
 
 
 def compose_key_request(
-    *, replacing: bool, has_key: bool, provider: LlmProvider = LlmProvider.GROQ
+    *,
+    replacing: bool,
+    has_key: bool,
+    provider: LlmProvider = LlmProvider.GROQ,
+    current_provider: LlmProvider | None = None,
 ) -> RichMessage:
-    text = (
-        f"Envía tu clave de {provider.public_name} en un solo mensaje, sin espacios. "
-        "Borraré el mensaje en cuanto la guarde."
-    )
+    if has_key:
+        current_name = (current_provider or provider).public_name
+        text = (
+            f"🔐 Ya tienes una clave de {current_name} guardada y cifrada. "
+            f"Si envías una nueva clave de {provider.public_name}, sustituirá la "
+            "actual. Envíala en un solo mensaje, sin espacios; borraré el mensaje "
+            "al guardarla."
+        )
+    else:
+        text = (
+            f"Envía tu clave de {provider.public_name} en un solo mensaje, sin "
+            "espacios. Borraré el mensaje en cuanto la guarde."
+        )
     if not replacing:
         return RichMessage((TextSpan(text),), (MessageButton("Omitir", SKIP_KEY_KEY),))
     buttons = (MessageButton("Cancelar", SKIP_KEY_KEY),)
     if has_key:
-        buttons = (MessageButton("Quitar la clave", REMOVE_KEY_KEY),) + buttons
+        buttons = (
+            MessageButton("Quitar la clave", REMOVE_KEY_KEY),
+            MessageButton("Cambiar proveedor", CHANGE_PROVIDER_KEY),
+        ) + buttons
     return RichMessage((TextSpan(text),), buttons)
 
 

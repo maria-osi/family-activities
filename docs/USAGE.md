@@ -9,8 +9,8 @@ no se alcanzó `MAX_USERS`:
 2. ofrece los distritos configurados como botones;
 3. pide una edad o rango, con varias franjas separadas por comas;
 4. muestra directamente los botones OpenAI, Gemini, Claude, Groq y Omitir;
-5. para un proveedor, exige confirmar una cuenta comercial con DPA y mecanismo
-   de transferencia aplicable, y pide un consentimiento separado;
+5. para un proveedor, muestra un aviso breve y pide un consentimiento separado
+   mediante el botón para añadir su token;
 6. cifra la clave que envíe la persona, o permite omitirla y usar solo el modo local;
 7. muestra un único resumen final con zona, edad, proveedor o modo local y estado
    de la clave, sin revelar su valor, junto con la frecuencia semanal y ejemplos

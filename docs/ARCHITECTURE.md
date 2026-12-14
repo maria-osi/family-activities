@@ -63,8 +63,7 @@ de la base no existe o no es escribible, el proceso falla cerrado.
 - Telegram: entrada y salida de mensajes.
 - Railway: cómputo, volumen y logs técnicos.
 - Groq, OpenAI, Anthropic o Google: solo el texto de una pregunta, cuando la
-  familia elige ese proveedor, confirma una cuenta comercial con DPA, consiente
-  el envío y aporta su clave.
+  familia elige ese proveedor, acepta su aviso y aporta su clave.
 - Fuentes culturales: agendas públicas; no reciben datos de las familias.
 
 No hay servidor HTTP, webhook, cron externo ni base gestionada separada.

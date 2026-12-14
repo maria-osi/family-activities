@@ -2,7 +2,7 @@
 # /privacidad y antes de pedir la clave del proveedor. `version` se guarda con cada
 # consentimiento: súbela cuando cambie el sentido de un texto.
 # `{controller_contact}` se sustituye por la variable CONTROLLER_CONTACT.
-version: "2026-12-14-multi-provider"
+version: "2026-12-14-friendly-provider"
 
 basic: |-
   Antes de empezar, esto es lo básico sobre tus datos.
@@ -42,31 +42,25 @@ full: |-
   Derechos: acceso con /privacidad, rectificación con /perfil y /clave, supresión con /borrar. Para limitación, oposición, portabilidad o una reclamación, escribe a {controller_contact}. También puedes reclamar ante la Agencia Española de Protección de Datos.
 
 groq: |-
-  Clave de Groq (opcional)
+  ✨ Activa Groq (opcional)
 
-  Si das tu clave de Groq, las preguntas que el bot no entiende en local se envían a Groq con tu clave y bajo tu propio contrato con Groq. Groq recibe solo el texto de la pregunta, nunca tu zona, la edad del menor ni tu chat.
-  El bot guarda la clave cifrada y borra el mensaje donde la envías. Puedes quitarla cuando quieras con /clave. Te recomiendo revocarla en Groq si dejas de usar el bot.
-
-  Solo se admiten claves de cuentas comerciales con un acuerdo de tratamiento de datos vigente y un mecanismo válido para transferencias internacionales. Al confirmar declaras que se cumplen esas condiciones.
-  Si aceptas, el bot te pedirá la clave. Si no, puedes volver y usar solo la interpretación local.
+  🤖 Solo se enviará a Groq el texto de las preguntas que el bot no entienda, sin añadir datos personales de tu perfil.
+  🔐 El bot guardará tu clave cifrada.
 
 openai: |-
-  Clave de OpenAI (opcional)
+  ✨ Activa OpenAI (opcional)
 
-  Si das tu clave de OpenAI, las preguntas que el bot no entiende en local se envían a OpenAI bajo tu propio contrato. OpenAI recibe solo el texto de la pregunta, nunca tu zona, la edad del menor ni tu chat.
-  Solo se admiten claves de cuentas comerciales con un acuerdo de tratamiento de datos vigente y un mecanismo válido para transferencias internacionales. Al confirmar declaras que se cumplen esas condiciones.
-  El bot guarda la clave cifrada y borra el mensaje donde la envías. Puedes quitarla con /clave y debes revocarla en OpenAI si dejas de usarla.
+  🤖 Solo se enviará a OpenAI el texto de las preguntas que el bot no entienda, sin añadir datos personales de tu perfil.
+  🔐 El bot guardará tu clave cifrada.
 
 claude: |-
-  Clave de Anthropic para Claude (opcional)
+  ✨ Activa Claude (opcional)
 
-  Si das tu clave de Anthropic, las preguntas que el bot no entiende en local se envían a Claude bajo tu propio contrato. Anthropic recibe solo el texto de la pregunta, nunca tu zona, la edad del menor ni tu chat.
-  Solo se admiten claves de cuentas comerciales con un acuerdo de tratamiento de datos vigente y un mecanismo válido para transferencias internacionales. Al confirmar declaras que se cumplen esas condiciones.
-  El bot guarda la clave cifrada y borra el mensaje donde la envías. Puedes quitarla con /clave y debes revocarla en Anthropic si dejas de usarla.
+  🤖 Solo se enviará a Claude el texto de las preguntas que el bot no entienda, sin añadir datos personales de tu perfil.
+  🔐 El bot guardará tu clave cifrada.
 
 gemini: |-
-  Clave de Google para Gemini (opcional)
+  ✨ Activa Gemini (opcional)
 
-  Si das tu clave de Google Cloud con facturación activa, las preguntas que el bot no entiende en local se envían a Gemini bajo tu propio contrato. Google recibe solo el texto de la pregunta, nunca tu zona, la edad del menor ni tu chat.
-  Solo se admiten claves de cuentas comerciales con un acuerdo de tratamiento de datos vigente y un mecanismo válido para transferencias internacionales. Al confirmar declaras que se cumplen esas condiciones.
-  El bot guarda la clave cifrada y borra el mensaje donde la envías. Puedes quitarla con /clave y debes revocarla en Google Cloud si dejas de usarla.
+  🤖 Solo se enviará a Gemini el texto de las preguntas que el bot no entienda, sin añadir datos personales de tu perfil.
+  🔐 El bot guardará tu clave cifrada.
