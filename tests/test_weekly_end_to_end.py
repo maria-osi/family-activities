@@ -336,7 +336,12 @@ def test_main_runs_the_real_wiring_end_to_end(
     code = run_main(monkeypatch, path, telegram, Source)
 
     assert code == 0
-    assert sorted(request["body"]["chat_id"] for request in telegram.requests) == [
+    messages = [
+        request
+        for request in telegram.requests
+        if request["url"].endswith("/sendMessage")
+    ]
+    assert sorted(request["body"]["chat_id"] for request in messages) == [
         CHAT_ID,
         OTHER_CHAT_ID,
     ]
@@ -440,9 +445,14 @@ def test_family_area_never_leaves_the_process(
     code = run_main(monkeypatch, path, telegram, AreasSource)
 
     assert code == 0
-    assert len(telegram.requests) == 1
-    outgoing = json.dumps(telegram.requests[0], ensure_ascii=False)
-    text = telegram.requests[0]["body"]["text"]
+    messages = [
+        request
+        for request in telegram.requests
+        if request["url"].endswith("/sendMessage")
+    ]
+    assert len(messages) == 1
+    outgoing = json.dumps(telegram.requests, ensure_ascii=False)
+    text = messages[0]["body"]["text"]
     # La ordenación se aplica con títulos genéricos, sin nombres de zona.
     assert text.index("Primera") < text.index("Segunda")
     assert text.index("En tu zona") < text.index("Más lejos")

@@ -160,6 +160,7 @@ class Harness:
             restart_profile=self.action("restart_profile"),
             erase_data=self.action("erase_data"),
             show_privacy=self.action("show_privacy"),
+            show_configuration=self.action("show_configuration"),
             repeat_step=self.action("repeat_step"),
             answer_question=self.action("answer_question"),
             send_guide=self.action("send_guide"),
@@ -355,7 +356,8 @@ def test_active_chat_commands_and_questions() -> None:
             message(2, "/perfil"),
             message(3, "/start"),
             message(4, "/help@family_bot"),
-            message(5, "  ¿Qué hay mañana?  "),
+            message(5, "/configuracion"),
+            message(6, "  ¿Qué hay mañana?  "),
         )
     )
 
@@ -364,8 +366,7 @@ def test_active_chat_commands_and_questions() -> None:
     assert harness.effects == [
         ("request_key_change", CHAT),
         ("restart_profile", CHAT),
-        ("send_guide", CHAT, ChatGuide.HELP),
-        ("send_guide", CHAT, ChatGuide.HELP),
+        ("show_configuration", CHAT),
         ("answer_question", CHAT, "¿Qué hay mañana?"),
     ]
 
@@ -547,6 +548,8 @@ def test_callback_buttons_route_to_their_use_case_and_are_acknowledged() -> None
             callback(5, "area:Centro"),
             callback(6, "weekend_home"),
             callback(7, "provider:openai"),
+            callback(8, "change_profile"),
+            callback(9, "change_provider"),
         )
     )
 
@@ -560,9 +563,11 @@ def test_callback_buttons_route_to_their_use_case_and_are_acknowledged() -> None
         ("choose_area", CHAT, "Centro"),
         ("answer_question", CHAT, "Este finde en mi zona"),
         ("choose_provider", CHAT, "openai"),
+        ("restart_profile", CHAT),
+        ("request_key_change", CHAT),
     ]
     assert harness.telegram.acks[0] == {"callback_query_id": "cb-1"}
-    assert len(harness.telegram.acks) == 7
+    assert len(harness.telegram.acks) == 9
 
 
 def test_all_provider_buttons_route_in_the_displayed_order() -> None:

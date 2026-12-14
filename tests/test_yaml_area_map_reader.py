@@ -33,11 +33,15 @@ def test_reads_districts_and_neighbourhoods(tmp_path: Path) -> None:
     assert area_map.find_area_districts("chamberi") == frozenset({"Chamberí"})
 
 
-def test_shipped_map_starts_with_valdebebas_in_hortaleza() -> None:
+def test_shipped_map_contains_all_districts_and_official_neighbourhoods() -> None:
     area_map = YamlAreaMapReader(SHIPPED_MAP).find_area_map()
 
+    assert len(area_map.find_district_names()) == 21
     assert area_map.find_area_districts("valdebebas") == frozenset({"Hortaleza"})
     assert area_map.find_area_districts("centro") == frozenset({"Centro"})
+    assert area_map.find_area_districts("opalel") == frozenset()
+    assert area_map.find_area_districts("opanel") == frozenset({"Carabanchel"})
+    assert area_map.find_area_districts("el canaveral") == frozenset({"Vicálvaro"})
 
 
 def test_default_path_is_the_versioned_map(monkeypatch: pytest.MonkeyPatch) -> None:

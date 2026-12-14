@@ -65,7 +65,8 @@ Conservación:
 
 ## Ficheros versionados
 
-- `config/areas.yml`: mapa de distritos y zonas.
+- `config/areas.yml`: los 21 distritos, los 131 barrios administrativos y alias
+  vecinales de uso habitual.
 - `config/search_policy.yml`: política de búsqueda.
 - `config/profile_defaults.yml`: preferencias restrictivas por defecto.
 - `config/privacy_notice.yml`: textos y versión de consentimientos.

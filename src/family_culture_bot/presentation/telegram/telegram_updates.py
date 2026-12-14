@@ -11,6 +11,8 @@ from family_culture_bot.application.check_message_rate import RateVerdict
 from family_culture_bot.application.find_chat_step import ChatStep
 from family_culture_bot.application.registration_buttons import (
     AREA_KEY_PREFIX,
+    CHANGE_PROFILE_KEY,
+    CHANGE_PROVIDER_KEY,
     CONSENT_DATA_KEY,
     CONSENT_GROQ_KEY,
     CONSENT_LLM_KEY,
@@ -185,6 +187,7 @@ class ChatActions:
     find_last_update_id: Callable[[], int | None]
     save_last_update_id: Callable[[int], object]
     choose_provider: Callable[[int, str], object] = lambda _chat_id, _provider: None
+    show_configuration: Callable[[int], object] = lambda _chat_id: None
 
 
 def run_telegram_updates(
@@ -287,6 +290,8 @@ def _dispatch_message(
         actions.erase_data(chat_id)
     elif command == "/privacidad":
         actions.show_privacy(chat_id)
+    elif command == "/configuracion":
+        actions.show_configuration(chat_id)
     elif step is ChatStep.NEW:
         actions.start_registration(chat_id)
     elif text is None:
@@ -297,11 +302,9 @@ def _dispatch_message(
         actions.request_key_change(chat_id)
     elif command == "/perfil":
         actions.restart_profile(chat_id)
-    elif command is not None:
-        actions.send_guide(chat_id, ChatGuide.HELP)
-    elif len(text) > MAX_QUESTION_LENGTH:
+    elif command is None and len(text) > MAX_QUESTION_LENGTH:
         actions.send_guide(chat_id, ChatGuide.TOO_LONG)
-    else:
+    elif command is None:
         actions.answer_question(chat_id, text)
 
 
@@ -353,6 +356,10 @@ def _dispatch_callback_query(
         actions.skip_key(chat_id)
     elif data == REMOVE_KEY_KEY:
         actions.remove_key(chat_id)
+    elif data == CHANGE_PROFILE_KEY:
+        actions.restart_profile(chat_id)
+    elif data == CHANGE_PROVIDER_KEY:
+        actions.request_key_change(chat_id)
     elif data.startswith(AREA_KEY_PREFIX):
         actions.choose_area(chat_id, data[len(AREA_KEY_PREFIX) :])
     elif data.startswith(PROVIDER_KEY_PREFIX):
