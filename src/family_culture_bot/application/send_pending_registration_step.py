@@ -65,5 +65,6 @@ def send_pending_registration_step(
                     replacing=replacing,
                     has_key=account.has_llm_key,
                     provider=provider,
+                    current_provider=account.llm_provider,
                 ),
             )

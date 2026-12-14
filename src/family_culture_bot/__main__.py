@@ -36,6 +36,7 @@ from family_culture_bot.application.remove_llm_key import remove_llm_key
 from family_culture_bot.application.request_llm_key_change import (
     request_llm_key_change,
 )
+from family_culture_bot.application.reselect_llm_provider import reselect_llm_provider
 from family_culture_bot.application.restart_family_profile import (
     restart_family_profile,
 )
@@ -275,6 +276,9 @@ def main(environ: Mapping[str, str] | None = None) -> int:
             **step_context,
         ),
         request_key_change=lambda chat_id: request_llm_key_change(
+            chat_id, **step_context
+        ),
+        reselect_provider=lambda chat_id: reselect_llm_provider(
             chat_id, **step_context
         ),
         remove_key=lambda chat_id: remove_llm_key(

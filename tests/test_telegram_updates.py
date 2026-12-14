@@ -156,6 +156,7 @@ class Harness:
             skip_key=self.action("skip_key"),
             save_key=self.action("save_key"),
             request_key_change=self.action("request_key_change"),
+            reselect_provider=self.action("reselect_provider"),
             remove_key=self.action("remove_key"),
             restart_profile=self.action("restart_profile"),
             erase_data=self.action("erase_data"),
@@ -587,6 +588,16 @@ def test_all_provider_buttons_route_in_the_displayed_order() -> None:
         ("choose_provider", CHAT, provider) for provider in providers
     ]
     assert len(harness.telegram.acks) == 4
+
+
+def test_change_provider_from_key_request_returns_to_provider_selection() -> None:
+    harness = Harness(
+        ok(callback(1, "change_provider")), step=ChatStep.AWAITING_NEW_KEY
+    )
+
+    harness.run()
+
+    assert harness.effects == [("reselect_provider", CHAT)]
 
 
 def test_example_button_outside_the_active_step_repeats_the_pending_step() -> None:

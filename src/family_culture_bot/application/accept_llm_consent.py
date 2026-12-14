@@ -21,7 +21,7 @@ def accept_llm_consent(
     sender: MessageSender,
     at: datetime,
 ) -> None:
-    """Confirma cuenta comercial con DPA y registra el aviso del proveedor."""
+    """Registra la aceptación del aviso del proveedor elegido."""
     account = accounts.find_family_account(chat_id)
     if account is None:
         return

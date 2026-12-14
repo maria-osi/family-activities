@@ -86,11 +86,16 @@ def skip_llm_key(account: FamilyAccount) -> FamilyAccount:
 
 
 def return_to_llm_provider_selection(account: FamilyAccount) -> FamilyAccount:
-    """Vuelve del aviso inicial sin completar el alta ni guardar la selección."""
-    _require_state(account, FamilyState.AWAITING_KEY)
+    """Descarta la selección pendiente y vuelve a elegir proveedor."""
+    _require_state(account, FamilyState.AWAITING_KEY, FamilyState.AWAITING_NEW_KEY)
+    state = (
+        FamilyState.AWAITING_NEW_PROVIDER
+        if account.state is FamilyState.AWAITING_NEW_KEY
+        else FamilyState.AWAITING_PROVIDER
+    )
     return replace(
         account,
-        state=FamilyState.AWAITING_PROVIDER,
+        state=state,
         pending_llm_provider=None,
     )
 

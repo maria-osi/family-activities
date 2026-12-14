@@ -177,6 +177,7 @@ class ChatActions:
     skip_key: Callable[[int], object]
     save_key: Callable[[int, int, str], object]
     request_key_change: Callable[[int], object]
+    reselect_provider: Callable[[int], object]
     remove_key: Callable[[int], object]
     restart_profile: Callable[[int], object]
     erase_data: Callable[[int], object]
@@ -359,7 +360,10 @@ def _dispatch_callback_query(
     elif data == CHANGE_PROFILE_KEY:
         actions.restart_profile(chat_id)
     elif data == CHANGE_PROVIDER_KEY:
-        actions.request_key_change(chat_id)
+        if actions.find_step(chat_id) is ChatStep.AWAITING_NEW_KEY:
+            actions.reselect_provider(chat_id)
+        else:
+            actions.request_key_change(chat_id)
     elif data.startswith(AREA_KEY_PREFIX):
         actions.choose_area(chat_id, data[len(AREA_KEY_PREFIX) :])
     elif data.startswith(PROVIDER_KEY_PREFIX):

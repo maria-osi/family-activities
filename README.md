@@ -52,7 +52,7 @@ El primer mensaje de un chat privado inicia el alta. La persona adulta acepta
 la información básica de privacidad, elige distrito, indica la franja de edad
 y decide con botones si quiere usar OpenAI, Gemini, Claude, Groq u omitir la IA
 y quedarse con la interpretación local. Para usar un proveedor confirma que su
-cuenta comercial tiene un DPA vigente y añade su propia clave. Al terminar ve un
+cuenta comercial tiene un DPA vigente, acepta su aviso y añade su propia clave. Al terminar ve un
 resumen sin secretos de su zona, edades, proveedor y estado de clave. Después
 puede preguntar en lenguaje natural y recibe el resumen semanal cada viernes.
 

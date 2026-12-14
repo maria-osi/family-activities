@@ -30,6 +30,7 @@ from family_culture_bot.application.profile_defaults import ProfileDefaults
 from family_culture_bot.application.request_llm_key_change import (
     request_llm_key_change,
 )
+from family_culture_bot.application.reselect_llm_provider import reselect_llm_provider
 from family_culture_bot.application.restart_family_profile import (
     restart_family_profile,
 )
@@ -52,6 +53,9 @@ from family_culture_bot.domain.llm_provider import LlmProvider
 from family_culture_bot.domain.retention import find_blocked_data_cutoff
 from family_culture_bot.infrastructure.crypto.aes_gcm_llm_key_cipher import (
     AesGcmLlmKeyCipher,
+)
+from family_culture_bot.infrastructure.profiles.yaml_privacy_notice_reader import (
+    YamlPrivacyNoticeReader,
 )
 from family_culture_bot.infrastructure.sqlite.database import SqliteDatabase
 from family_culture_bot.infrastructure.sqlite.delivery_log import SqliteDeliveryLog
@@ -77,6 +81,18 @@ MULTI_NOTICE = PrivacyNotice(
 )
 AREAS = AreaMap({"Centro": ("Sol",), "Retiro": ()})
 DEFAULTS = ProfileDefaults()
+
+
+def test_shipped_provider_notices_are_short_and_friendly() -> None:
+    notice = YamlPrivacyNoticeReader("responsable@example.org").find_privacy_notice()
+
+    for provider in LlmProvider:
+        text = notice.for_provider(provider)
+        assert "🤖" in text and "🔐" in text
+        assert "texto de las preguntas" in text
+        assert "sin añadir datos personales" in text
+        assert "clave cifrada" in text
+        assert "DPA" not in text and "cuenta comercial" not in text
 
 
 class Sender:
@@ -388,7 +404,9 @@ def test_provider_selection_shows_its_notice_before_requesting_the_key(
     choose_llm_provider(CHAT, provider.value, **dependencies)
 
     assert sender.sent[-1][1].plain_text == MULTI_NOTICE.for_provider(provider)
-    assert "DPA" in sender.sent[-1][1].buttons[0].text
+    assert sender.sent[-1][1].buttons[0].text == (
+        f"Añadir token de {provider.public_name}"
+    )
 
     accept_groq_consent(CHAT, at=NOW, **dependencies)
 
@@ -464,6 +482,38 @@ def test_cancel_provider_change_keeps_active_provider_and_key(accounts, cipher):
     assert account.state is FamilyState.ACTIVE
     assert account.llm_provider is LlmProvider.GROQ
     assert accounts.find_sealed_llm_key(CHAT) == original
+
+
+def test_existing_key_is_named_and_can_return_to_provider_selection(accounts, cipher):
+    sender = Sender()
+    register(accounts, sender)
+    save_key(accounts, cipher, sender)
+    original = accounts.find_sealed_llm_key(CHAT)
+
+    request_llm_key_change(CHAT, **common(accounts, sender))
+    choose_llm_provider(CHAT, "openai", **common(accounts, sender))
+    accept_groq_consent(CHAT, at=NOW, **common(accounts, sender))
+
+    message = sender.sent[-1][1]
+    assert "Ya tienes una clave de Groq guardada y cifrada" in message.plain_text
+    assert [button.text for button in message.buttons] == [
+        "Quitar la clave",
+        "Cambiar proveedor",
+        "Cancelar",
+    ]
+
+    reselect_llm_provider(CHAT, **common(accounts, sender))
+
+    account = accounts.find_family_account(CHAT)
+    assert account.state is FamilyState.AWAITING_NEW_PROVIDER
+    assert account.llm_provider is LlmProvider.GROQ
+    assert accounts.find_sealed_llm_key(CHAT) == original
+    assert [button.text for button in sender.sent[-1][1].buttons[:4]] == [
+        "OpenAI",
+        "Gemini",
+        "Claude",
+        "Groq",
+    ]
 
 
 def test_no_data_is_asked_before_accepting_the_notice(accounts, cipher):
