@@ -1,40 +1,25 @@
 import json
-from collections.abc import Callable
-from datetime import date, time
 from http.client import RemoteDisconnected
 from traceback import format_exception
 
 import pytest
 
-from family_culture_bot.application.answer_activity_question import (
-    answer_activity_question,
-)
+from family_culture_bot.application.check_message_rate import RateVerdict
 from family_culture_bot.application.compose_chat_answer import ChatGuide
-from family_culture_bot.application.find_cultural_activities import (
-    ActivitySearchResult,
-    CulturalActivitySummary,
-)
-from family_culture_bot.application.find_family_profile import FamilyProfileSummary
-from family_culture_bot.application.rich_message import RichMessage
-from family_culture_bot.application.send_chat_guide import send_chat_guide
+from family_culture_bot.application.find_chat_step import ChatStep
 from family_culture_bot.application.send_weekly_recommendations import (
     MessageDeliveryError,
 )
-from family_culture_bot.domain.activity_question import AreaMap
-from family_culture_bot.infrastructure.interpreter.local_query_interpreter import (
-    LocalQueryInterpreter,
-)
 from family_culture_bot.presentation.telegram import telegram_updates
 from family_culture_bot.presentation.telegram.telegram_updates import (
-    MAX_MESSAGES_PER_MINUTE,
     MAX_QUESTION_LENGTH,
+    ChatActions,
     TelegramTokenRejectedError,
     run_telegram_updates,
 )
 
 TOKEN = "987654:SECRET-token-value"
 CHAT = 424242
-OTHER_CHAT = 99
 
 
 def ok(*updates: dict) -> tuple[int, bytes]:
@@ -42,9 +27,13 @@ def ok(*updates: dict) -> tuple[int, bytes]:
 
 
 def message(
-    update_id: int, text: str | None = "hola", chat: int = CHAT, **extra: object
+    update_id: int,
+    text: str | None = "hola",
+    chat: int = CHAT,
+    kind: str = "private",
+    **extra: object,
 ) -> dict:
-    body: dict = {"chat": {"id": chat}, **extra}
+    body: dict = {"chat": {"id": chat, "type": kind}, "message_id": 70, **extra}
     if text is not None:
         body["text"] = text
     return {"update_id": update_id, "message": body}
@@ -55,6 +44,7 @@ def callback(
     data: object = "weekend_home",
     chat: int | None = CHAT,
     query_id: object = "cb-1",
+    kind: str = "private",
 ) -> dict:
     query: dict = {"from": {"id": 777, "username": "persona-ficticia"}}
     if query_id is not None:
@@ -62,7 +52,7 @@ def callback(
     if data is not None:
         query["data"] = data
     if chat is not None:
-        query["message"] = {"chat": {"id": chat}}
+        query["message"] = {"chat": {"id": chat, "type": kind}}
     return {"update_id": update_id, "callback_query": query}
 
 
@@ -72,6 +62,8 @@ class FakeTelegram:
     def __init__(self, *steps: object) -> None:
         self.steps = list(steps)
         self.requests: list[dict] = []
+        self.acks: list[dict] = []
+        self.ack_failure: BaseException | None = None
         self.closed = 0
         self.read_limits: list[int | None] = []
         self._status = 200
@@ -84,6 +76,12 @@ class FakeTelegram:
         return len(self.requests) >= len(self.steps)
 
     def request(self, method, url, body, headers) -> None:
+        if url.endswith("/answerCallbackQuery"):
+            self.acks.append(json.loads(body))
+            if self.ack_failure is not None:
+                raise self.ack_failure
+            self._status, self._payload = 200, b"{}"
+            return
         self.requests.append(
             {
                 "method": method,
@@ -114,78 +112,99 @@ class FakeTelegram:
         self.closed += 1
 
 
-class Clock:
-    def __init__(self) -> None:
-        self.now = 1000.0
-        self.sleeps: list[float] = []
-
-    def monotonic(self) -> float:
-        return self.now
-
-    def sleep(self, seconds: float) -> None:
-        self.sleeps.append(seconds)
-
-
 class Harness:
-    def __init__(self, *steps: object, answer_failure: BaseException | None = None):
+    """Anota qué caso de uso recibe cada actualización."""
+
+    def __init__(
+        self,
+        *steps: object,
+        step: ChatStep = ChatStep.ACTIVE,
+        verdicts: list[RateVerdict] | None = None,
+        last_update_id: int | None = None,
+        failure: BaseException | None = None,
+    ) -> None:
         self.telegram = FakeTelegram(*steps)
-        self.clock = Clock()
-        self.answers: list[str] = []
-        self.guides: list[ChatGuide] = []
-        self.answer_failure = answer_failure
+        self.sleeps: list[float] = []
+        self.calls: list[tuple] = []
+        self.saved: list[int] = []
+        self.step = step
+        self.verdicts = verdicts or []
+        self.last_update_id = last_update_id
+        self.failure = failure
 
-    def answer(self, question: str) -> None:
-        self.answers.append(question)
-        if self.answer_failure is not None:
-            raise self.answer_failure
+    def action(self, name: str):
+        def record(*args: object) -> None:
+            self.calls.append((name, *args))
+            if self.failure is not None and name == "answer_question":
+                raise self.failure
 
-    def guide(self, guide: ChatGuide) -> None:
-        self.guides.append(guide)
+        return record
+
+    def actions(self) -> ChatActions:
+        def check_rate(chat_id: int) -> RateVerdict:
+            self.calls.append(("check_rate", chat_id))
+            return self.verdicts.pop(0) if self.verdicts else RateVerdict.ACCEPT
+
+        return ChatActions(
+            check_rate=check_rate,
+            find_step=lambda chat_id: self.step,
+            start_registration=self.action("start_registration"),
+            accept_data_consent=self.action("accept_data_consent"),
+            accept_groq_consent=self.action("accept_groq_consent"),
+            choose_area=self.action("choose_area"),
+            choose_ages=self.action("choose_ages"),
+            skip_key=self.action("skip_key"),
+            save_key=self.action("save_key"),
+            request_key_change=self.action("request_key_change"),
+            remove_key=self.action("remove_key"),
+            restart_profile=self.action("restart_profile"),
+            erase_data=self.action("erase_data"),
+            show_privacy=self.action("show_privacy"),
+            repeat_step=self.action("repeat_step"),
+            answer_question=self.action("answer_question"),
+            send_guide=self.action("send_guide"),
+            find_last_update_id=lambda: self.last_update_id,
+            save_last_update_id=self.saved.append,
+        )
 
     def run(self) -> None:
         run_telegram_updates(
-            self.answer,
-            self.guide,
+            self.actions(),
             token=TOKEN,
-            chat_id=CHAT,
             connection_factory=self.telegram,
-            monotonic=self.clock.monotonic,
-            sleep=self.clock.sleep,
+            sleep=self.sleeps.append,
             should_stop=self.telegram.should_stop,
         )
 
-
-def started(*steps: object, **options) -> Harness:
-    """Arranque sin mensajes pendientes seguido de los pasos indicados."""
-    return Harness(ok(), *steps, **options)
-
-
-def test_discards_pending_updates_on_start() -> None:
-    harness = Harness(ok(message(7, "vieja"), message(8, "otra")), ok())
-
-    harness.run()
-
-    first, second = harness.telegram.requests
-    assert first["body"]["offset"] == -1
-    assert first["body"]["timeout"] == 0
-    assert second["body"]["offset"] == 9
-    assert harness.answers == [] and harness.guides == []
+    @property
+    def effects(self) -> list[tuple]:
+        return [call for call in self.calls if call[0] != "check_rate"]
 
 
-def test_starts_at_offset_zero_without_pending_updates() -> None:
-    harness = started(ok())
+def test_starts_at_offset_zero_without_a_saved_update_id() -> None:
+    harness = Harness(ok())
 
     harness.run()
 
-    assert harness.telegram.requests[1]["body"]["offset"] == 0
+    assert harness.telegram.requests[0]["body"]["offset"] == 0
+
+
+def test_resumes_after_the_saved_update_id() -> None:
+    harness = Harness(ok(message(8, "repetida"), message(9, "nueva")), last_update_id=8)
+
+    harness.run()
+
+    assert harness.telegram.requests[0]["body"]["offset"] == 9
+    assert harness.effects == [("answer_question", CHAT, "nueva")]
+    assert harness.saved == [9]
 
 
 def test_polls_with_long_polling_parameters() -> None:
-    harness = started(ok())
+    harness = Harness(ok())
 
     harness.run()
 
-    poll = harness.telegram.requests[1]
+    poll = harness.telegram.requests[0]
     assert poll["method"] == "POST"
     assert poll["url"] == f"/bot{TOKEN}/getUpdates"
     assert poll["body"] == {
@@ -194,7 +213,7 @@ def test_polls_with_long_polling_parameters() -> None:
         "allowed_updates": ["message", "callback_query"],
     }
     assert poll["headers"] == {"Content-Type": "application/json"}
-    assert harness.telegram.closed == 2
+    assert harness.telegram.closed == 1
     assert set(harness.telegram.read_limits) == {1024 * 1024}
 
 
@@ -215,39 +234,40 @@ def test_socket_timeout_is_longer_than_the_poll_timeout(
     assert captured["timeout"] > 30
 
 
-def test_offset_advances_after_each_update() -> None:
-    harness = started(ok(message(10, "uno"), message(12, "dos")), ok())
+def test_offset_and_saved_id_advance_after_each_update() -> None:
+    harness = Harness(ok(message(10, "uno"), message(12, "dos")), ok())
 
     harness.run()
 
-    assert harness.answers == ["uno", "dos"]
-    assert harness.telegram.requests[2]["body"]["offset"] == 13
+    assert [call[2] for call in harness.effects] == ["uno", "dos"]
+    assert harness.saved == [10, 12]
+    assert harness.telegram.requests[1]["body"]["offset"] == 13
 
 
-def test_ignores_other_chats() -> None:
-    harness = started(
+def test_updates_without_valid_id_are_skipped() -> None:
+    update = {"message": {"chat": {"id": CHAT, "type": "private"}, "text": "sin id"}}
+    harness = Harness(ok(update, message(4, "ok")))
+
+    harness.run()
+
+    assert harness.effects == [("answer_question", CHAT, "ok")]
+    assert harness.saved == [4]
+
+
+@pytest.mark.parametrize("kind", ["group", "supergroup", "channel"])
+def test_only_private_chats_are_served(kind: str) -> None:
+    harness = Harness(
         ok(
-            message(1, "hola", chat=OTHER_CHAT),
-            message(2, None, chat=OTHER_CHAT),
-            message(3, "/start", chat=OTHER_CHAT),
-        ),
-        ok(),
+            message(1, "hola", chat=-1001, kind=kind),
+            message(2, "/start", chat=-1001, kind=kind),
+            callback(3, "consent_data", chat=-1001, kind=kind),
+        )
     )
 
     harness.run()
 
-    assert harness.answers == [] and harness.guides == []
-    assert harness.telegram.requests[2]["body"]["offset"] == 4
-
-
-def test_other_chats_do_not_use_the_rate_limit() -> None:
-    noise = [message(n, "ruido", chat=OTHER_CHAT) for n in range(1, 21)]
-    harness = started(ok(*noise, message(30, "mia")))
-
-    harness.run()
-
-    assert harness.answers == ["mia"]
-    assert harness.guides == []
+    assert harness.calls == []
+    assert harness.saved == [1, 2, 3]
 
 
 @pytest.mark.parametrize(
@@ -258,637 +278,325 @@ def test_other_chats_do_not_use_the_rate_limit() -> None:
         {"update_id": 5, "callback_query": {"id": "1"}},
         {"update_id": 5, "message": "no es un objeto"},
         {"update_id": 5, "message": {"text": "sin chat"}},
-        {"update_id": 5, "message": {"chat": {"id": str(CHAT)}, "text": "id texto"}},
-        {"update_id": 5, "message": {"chat": {"id": True}, "text": "bool"}},
+        {"update_id": 5, "message": {"chat": {"type": "private"}, "text": "sin id"}},
+        {
+            "update_id": 5,
+            "message": {"chat": {"id": str(CHAT), "type": "private"}, "text": "x"},
+        },
+        {
+            "update_id": 5,
+            "message": {"chat": {"id": True, "type": "private"}, "text": "bool"},
+        },
     ],
 )
-def test_updates_without_authorised_message_are_acknowledged_and_ignored(
-    update: dict,
-) -> None:
-    harness = started(ok(update), ok())
+def test_invalid_updates_are_ignored_and_the_id_advances(update: dict) -> None:
+    harness = Harness(ok(update))
 
     harness.run()
 
-    assert harness.answers == [] and harness.guides == []
-    assert harness.telegram.requests[2]["body"]["offset"] == 6
+    assert harness.calls == []
+    assert harness.saved == [5]
 
 
-def test_updates_without_valid_id_are_skipped() -> None:
-    harness = started(
-        ok({"message": {"chat": {"id": CHAT}, "text": "sin id"}}, message(4, "ok")),
-        ok(),
+def test_new_chat_starts_the_registration_with_any_message() -> None:
+    harness = Harness(
+        ok(message(1, "hola"), message(2, None, sticker={"file_id": "x"})),
+        step=ChatStep.NEW,
     )
 
     harness.run()
 
-    assert harness.answers == ["ok"]
+    assert harness.effects == [("start_registration", CHAT)] * 2
 
 
-@pytest.mark.parametrize(
-    "extra",
-    [
-        {"photo": [{"file_id": "x"}]},
-        {"voice": {"file_id": "x"}},
-        {"sticker": {"file_id": "x"}},
-        {"document": {"file_id": "x"}},
-    ],
-)
-def test_non_text_message_gets_text_only_guide(extra: dict) -> None:
-    harness = started(ok(message(1, None, **extra)))
+@pytest.mark.parametrize("step", list(ChatStep))
+def test_borrar_and_privacidad_work_in_every_step(step: ChatStep) -> None:
+    harness = Harness(
+        ok(message(1, "/borrar"), message(2, "/privacidad@mi_bot")), step=step
+    )
 
     harness.run()
 
-    assert harness.guides == [ChatGuide.TEXT_ONLY]
-    assert harness.answers == []
+    assert harness.effects == [("erase_data", CHAT), ("show_privacy", CHAT)]
 
 
-def test_non_string_text_gets_text_only_guide() -> None:
-    update = {"update_id": 1, "message": {"chat": {"id": CHAT}, "text": 42}}
-    harness = started(ok(update))
+def test_pending_steps_take_their_answer_and_repeat_otherwise() -> None:
+    cases = [
+        (ChatStep.AWAITING_CONSENT, "hola", ("repeat_step", CHAT)),
+        (ChatStep.AWAITING_AREA, "hola", ("repeat_step", CHAT)),
+        (ChatStep.AWAITING_AGES, "3-5", ("choose_ages", CHAT, "3-5")),
+        (ChatStep.AWAITING_KEY, "gsk_x", ("save_key", CHAT, 70, "gsk_x")),
+        (ChatStep.AWAITING_NEW_KEY, "gsk_y", ("save_key", CHAT, 70, "gsk_y")),
+        (ChatStep.AWAITING_AGES, "/perfil", ("repeat_step", CHAT)),
+        (ChatStep.AWAITING_KEY, "/clave", ("repeat_step", CHAT)),
+    ]
+    for step, text, expected in cases:
+        harness = Harness(ok(message(1, text)), step=step)
+
+        harness.run()
+
+        assert harness.effects == [expected], (step, text)
+
+
+def test_a_pending_step_with_a_non_text_message_gets_the_text_only_guide() -> None:
+    harness = Harness(ok(message(1, None, photo=[{"file_id": "x"}])))
+    harness.step = ChatStep.AWAITING_KEY
 
     harness.run()
 
-    assert harness.guides == [ChatGuide.TEXT_ONLY]
+    assert harness.effects == [("send_guide", CHAT, ChatGuide.TEXT_ONLY)]
 
 
-@pytest.mark.parametrize(
-    "text", ["/start", "/help", "/help@family_bot", "/otra cosa", "  /start  ", "/"]
-)
-def test_commands_get_help(text: str) -> None:
-    harness = started(ok(message(1, text)))
+def test_active_chat_commands_and_questions() -> None:
+    harness = Harness(
+        ok(
+            message(1, "/clave"),
+            message(2, "/perfil"),
+            message(3, "/start"),
+            message(4, "/help@family_bot"),
+            message(5, "  ¿Qué hay mañana?  "),
+        )
+    )
 
     harness.run()
 
-    assert harness.guides == [ChatGuide.HELP]
-    assert harness.answers == []
+    assert harness.effects == [
+        ("request_key_change", CHAT),
+        ("restart_profile", CHAT),
+        ("send_guide", CHAT, ChatGuide.HELP),
+        ("send_guide", CHAT, ChatGuide.HELP),
+        ("answer_question", CHAT, "¿Qué hay mañana?"),
+    ]
 
 
-def test_long_question_gets_too_long_guide() -> None:
+def test_long_question_gets_too_long_guide_and_exact_limit_is_answered() -> None:
     long_text = "a" * (MAX_QUESTION_LENGTH + 1)
-    harness = started(ok(message(1, long_text), message(2, f"  {long_text}  ")))
+    exact = "b" * MAX_QUESTION_LENGTH
+    harness = Harness(ok(message(1, long_text), message(2, f"  {exact}  ")))
 
     harness.run()
 
-    assert harness.guides == [ChatGuide.TOO_LONG, ChatGuide.TOO_LONG]
-    assert harness.answers == []
+    assert harness.effects == [
+        ("send_guide", CHAT, ChatGuide.TOO_LONG),
+        ("answer_question", CHAT, exact),
+    ]
 
 
-def test_question_of_exact_limit_is_answered_stripped() -> None:
-    exact = "a" * MAX_QUESTION_LENGTH
-    harness = started(ok(message(1, f"  {exact}\n")))
+def test_non_text_message_gets_text_only_guide() -> None:
+    update = {"update_id": 1, "message": {"chat": {"id": CHAT, "type": "private"}}}
+    harness = Harness(ok(update, message(2, None, voice={"file_id": "x"})))
 
     harness.run()
 
-    assert harness.answers == [exact]
-    assert harness.guides == []
+    assert harness.effects == [("send_guide", CHAT, ChatGuide.TEXT_ONLY)] * 2
 
 
-def test_rate_limit_warns_once_and_recovers() -> None:
-    batch = [message(n, f"pregunta {n}") for n in range(1, MAX_MESSAGES_PER_MINUTE + 3)]
-    harness = started(ok(*batch))
-
-    def advance() -> tuple[int, bytes]:
-        harness.clock.now += 60
-        return ok(message(50, "despues"))
-
-    harness.telegram.steps.append(advance)
-    harness.run()
-
-    assert harness.answers == [f"pregunta {n}" for n in range(1, 6)] + ["despues"]
-    assert harness.guides == [ChatGuide.RATE_LIMITED]
-
-
-def test_rate_limit_window_slides() -> None:
-    harness = started(
-        ok(*[message(n) for n in range(1, 6)]),
-        lambda: _advance(harness, 59.0, ok(message(10, "tarde"))),
-        lambda: _advance(harness, 1.0, ok(message(11, "ahora"))),
+def test_rate_verdicts_warn_once_and_drop() -> None:
+    harness = Harness(
+        ok(message(1), message(2), message(3), callback(4)),
+        verdicts=[
+            RateVerdict.ACCEPT,
+            RateVerdict.WARN,
+            RateVerdict.DROP,
+            RateVerdict.DROP,
+        ],
     )
 
     harness.run()
 
-    assert harness.answers.count("hola") == 5
-    assert "tarde" not in harness.answers
-    assert "ahora" in harness.answers
-    assert harness.guides == [ChatGuide.RATE_LIMITED]
-
-
-def _advance(harness: Harness, seconds: float, result: object) -> object:
-    harness.clock.now += seconds
-    return result
-
-
-def test_rate_limited_messages_are_not_interpreted() -> None:
-    harness = started(
-        ok(*[message(n, "/start") for n in range(1, 8)]),
-    )
-
-    harness.run()
-
-    assert harness.guides == [ChatGuide.HELP] * 5 + [ChatGuide.RATE_LIMITED]
+    assert harness.effects == [
+        ("answer_question", CHAT, "hola"),
+        ("send_guide", CHAT, ChatGuide.RATE_LIMITED),
+    ]
+    assert [request["url"] for request in harness.telegram.requests] == [
+        f"/bot{TOKEN}/getUpdates"
+    ]
 
 
 @pytest.mark.parametrize(
     "failure",
     [
-        pytest.param(OSError(f"fallo {TOKEN}"), id="network"),
-        pytest.param(RemoteDisconnected(TOKEN), id="http"),
-        pytest.param((409, b'{"ok": false}'), id="conflict"),
-        pytest.param((500, b""), id="server-error"),
-        pytest.param((502, b"<html>"), id="bad-gateway"),
-        pytest.param((200, b"no es json"), id="invalid-json"),
-        pytest.param((200, b'{"ok": false}'), id="not-ok"),
-        pytest.param((200, b'{"ok": true, "result": 3}'), id="bad-result"),
-        pytest.param((200, b"[1]"), id="not-object"),
+        RemoteDisconnected("fallo"),
+        (500, b"{}"),
+        (200, b"no es json"),
+        (200, json.dumps({"ok": False}).encode()),
+        (200, json.dumps({"ok": True, "result": "x"}).encode()),
     ],
 )
 def test_transient_failures_back_off_and_retry(failure: object) -> None:
-    harness = started(failure, failure, failure, ok(message(1, "sigue")))
+    harness = Harness(failure, ok())
 
     harness.run()
 
-    assert harness.clock.sleeps == [1.0, 2.0, 4.0]
-    assert harness.answers == ["sigue"]
+    assert harness.sleeps == [1.0]
+    assert len(harness.telegram.requests) == 2
 
 
 def test_backoff_is_capped_and_resets_after_success() -> None:
-    failure = OSError("red")
-    harness = started(*[failure] * 9, ok(), failure, failure, ok(message(1, "listo")))
+    boom = RemoteDisconnected("fallo")
+    harness = Harness(*([boom] * 8), ok(), boom, ok())
 
     harness.run()
 
-    assert harness.clock.sleeps == [
-        1.0,
-        2.0,
-        4.0,
-        8.0,
-        16.0,
-        32.0,
-        60.0,
-        60.0,
-        60.0,
-        1.0,
-        2.0,
-    ]
-    assert harness.answers == ["listo"]
+    assert harness.sleeps == [1.0, 2.0, 4.0, 8.0, 16.0, 32.0, 60.0, 60.0, 1.0]
 
 
-def test_startup_failures_back_off_before_discarding() -> None:
-    harness = Harness(OSError("red"), (500, b""), ok(message(3, "vieja")), ok())
+def test_conflict_waits_and_retries_without_dropping() -> None:
+    harness = Harness((409, b"{}"), ok(message(3, "una vez")))
 
     harness.run()
 
-    assert harness.clock.sleeps == [1.0, 2.0]
-    assert harness.telegram.requests[3]["body"]["offset"] == 4
-    assert harness.answers == []
+    assert harness.sleeps == [5.0]
+    assert harness.effects == [("answer_question", CHAT, "una vez")]
+    assert harness.saved == [3]
 
 
 @pytest.mark.parametrize(
-    ("retry_after", "expected"), [(7, 7.0), (2.5, 2.5), (500, 60.0), (-3, 0.0)]
+    ("payload", "expected"),
+    [
+        (json.dumps({"parameters": {"retry_after": 7}}).encode(), 7.0),
+        (json.dumps({"parameters": {"retry_after": 500}}).encode(), 60.0),
+        (b"{}", 1.0),
+        (b"no es json", 1.0),
+    ],
 )
 def test_rate_limit_response_uses_retry_after_with_cap(
-    retry_after: float, expected: float
+    payload: bytes, expected: float
 ) -> None:
-    payload = json.dumps({"ok": False, "parameters": {"retry_after": retry_after}})
-    harness = started((429, payload.encode()), ok())
+    harness = Harness((429, payload), ok())
 
     harness.run()
 
-    assert harness.clock.sleeps == [expected]
-
-
-@pytest.mark.parametrize(
-    "payload",
-    [b"", b"no json", b'{"parameters": []}', b'{"parameters": {"retry_after": "x"}}'],
-)
-def test_rate_limit_response_without_retry_after_uses_backoff(payload: bytes) -> None:
-    harness = started((429, payload), (429, payload), ok())
-
-    harness.run()
-
-    assert harness.clock.sleeps == [1.0, 2.0]
+    assert harness.sleeps == [expected]
 
 
 @pytest.mark.parametrize("status", [401, 404])
-@pytest.mark.parametrize("phase", ["start", "poll"])
-def test_rejected_token_raises(status: int, phase: str) -> None:
-    rejected = (status, b'{"ok": false, "description": "Unauthorized"}')
-    harness = Harness(rejected) if phase == "start" else started(rejected)
+def test_rejected_token_raises(status: int) -> None:
+    harness = Harness((status, b"{}"))
 
-    with pytest.raises(TelegramTokenRejectedError) as raised:
+    with pytest.raises(TelegramTokenRejectedError):
         harness.run()
-
-    rendered = "".join(format_exception(raised.value))
-    assert "TELEGRAM_BOT_TOKEN" in str(raised.value)
-    assert TOKEN not in rendered
-    assert harness.clock.sleeps == []
 
 
 def test_errors_do_not_contain_token(capsys: pytest.CaptureFixture[str]) -> None:
-    harness = started(
-        OSError(f"fallo con {TOKEN}"),
-        ok(message(1, "pregunta", chat=CHAT)),
-    )
-    harness.answer_failure = RuntimeError("fallo inesperado")
+    harness = Harness((401, b"{}"))
 
-    with pytest.raises(RuntimeError) as raised:
+    with pytest.raises(TelegramTokenRejectedError) as error:
         harness.run()
 
+    text = "".join(format_exception(error.value))
+    assert TOKEN not in text + str(error.value)
     captured = capsys.readouterr()
     assert TOKEN not in captured.out + captured.err
-    assert TOKEN not in "".join(format_exception(raised.value))
-    assert str(CHAT) not in captured.out + captured.err
 
 
-def test_delivery_failure_keeps_polling() -> None:
-    harness = started(ok(message(1, "uno"), message(2, "dos")), ok(message(3, "tres")))
-    harness.answer_failure = MessageDeliveryError()
+def test_delivery_failure_keeps_polling_and_saves_the_id(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    caplog.set_level("DEBUG")
+    harness = Harness(
+        ok(message(1, "uno"), message(2, "dos")), failure=MessageDeliveryError()
+    )
 
     harness.run()
 
-    assert harness.answers == ["uno", "dos", "tres"]
+    assert [call[2] for call in harness.effects] == ["uno", "dos"]
+    assert harness.saved == [1, 2]
+    assert "uno" not in caplog.text and str(CHAT) not in caplog.text
 
 
-def test_delivery_failure_of_a_guide_keeps_polling() -> None:
-    harness = started(ok(message(1, "/start"), message(2, "pregunta")))
+def test_unexpected_failure_is_logged_without_data_and_does_not_stall(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    caplog.set_level("DEBUG")
+    harness = Harness(
+        ok(message(1, "pregunta-privada"), message(2, "otra")),
+        failure=RuntimeError(f"pregunta-privada {TOKEN} {CHAT}"),
+    )
 
-    def failing_guide(guide: ChatGuide) -> None:
-        raise MessageDeliveryError
-
-    harness.guide = failing_guide  # type: ignore[method-assign]
     harness.run()
 
-    assert harness.answers == ["pregunta"]
-
-
-def test_unexpected_answer_failure_propagates() -> None:
-    harness = started(ok(message(1, "pregunta")))
-    harness.answer_failure = ValueError("fallo")
-
-    with pytest.raises(ValueError):
-        harness.run()
+    assert harness.saved == [1, 2]
+    assert "event=update_failed" in caplog.text
+    for private in ("pregunta-privada", TOKEN, str(CHAT)):
+        assert private not in caplog.text
 
 
 def test_stops_before_polling_when_asked() -> None:
-    harness = started(ok())
-    stopped = True
+    harness = Harness()
 
     run_telegram_updates(
-        harness.answer,
-        harness.guide,
+        harness.actions(),
         token=TOKEN,
-        chat_id=CHAT,
         connection_factory=harness.telegram,
-        monotonic=harness.clock.monotonic,
-        sleep=harness.clock.sleep,
-        should_stop=lambda: stopped,
+        sleep=harness.sleeps.append,
+        should_stop=lambda: True,
     )
 
     assert harness.telegram.requests == []
 
 
-def test_sleep_gets_a_chance_to_stop_the_loop() -> None:
-    stop: list[bool] = []
-    telegram = FakeTelegram(OSError("red"), OSError("red"), OSError("red"))
-
-    def sleep(seconds: float) -> None:
-        stop.append(True)
-
-    run_telegram_updates(
-        lambda question: None,
-        lambda guide: None,
-        token=TOKEN,
-        chat_id=CHAT,
-        connection_factory=telegram,
-        monotonic=lambda: 0.0,
-        sleep=sleep,
-        should_stop=lambda: bool(stop),
-    )
-
-    assert len(telegram.requests) == 1
-
-
-class SentMessages:
-    def __init__(self) -> None:
-        self.messages: list[RichMessage] = []
-
-    def send_message(self, message: RichMessage) -> None:
-        self.messages.append(message)
-
-
-class AgendaSource:
-    def __init__(self) -> None:
-        self.calls = 0
-
-    def find_cultural_activities(self) -> ActivitySearchResult:
-        self.calls += 1
-        return ActivitySearchResult(
-            (
-                CulturalActivitySummary(
-                    title="Taller ficticio",
-                    venue="Centro cultural de ejemplo",
-                    area="Hortaleza",
-                    start_date=date(2026, 12, 10),
-                    start_time=time(10),
-                    source="Ayuntamiento de Madrid",
-                    source_url="https://www.madrid.es/taller-ficticio",
-                ),
-            ),
-            0,
-        )
-
-
-def test_question_travels_from_updates_to_the_answer(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    interpreter = LocalQueryInterpreter(AreaMap({"Hortaleza": ("Valdebebas",)}))
-    source = AgendaSource()
-    sender = SentMessages()
-    profile = FamilyProfileSummary(display_name="Titular ficticio")
-    harness = started(
+def test_callback_buttons_route_to_their_use_case_and_are_acknowledged() -> None:
+    harness = Harness(
         ok(
-            message(1, "¿Hay algo en Valdebebas este jueves?"),
-            message(2, "¿Hay algo en Narnia hoy?"),
-            message(3, "/help"),
-            message(4, "hola", chat=OTHER_CHAT),
+            callback(1, "consent_data"),
+            callback(2, "consent_groq"),
+            callback(3, "skip_key"),
+            callback(4, "remove_key"),
+            callback(5, "area:Centro"),
+            callback(6, "weekend_home"),
         )
     )
 
-    def answer(question: str) -> object:
-        return answer_activity_question(
-            question,
-            interpreter=interpreter,
-            source=source,
-            sender=sender,
-            profile=profile,
-            today=date(2026, 12, 7),
-        )
+    harness.run()
 
-    run_telegram_updates(
-        answer,
-        lambda guide: send_chat_guide(guide, sender=sender),
-        token=TOKEN,
-        chat_id=CHAT,
-        connection_factory=harness.telegram,
-        monotonic=harness.clock.monotonic,
-        sleep=harness.clock.sleep,
-        should_stop=harness.telegram.should_stop,
-    )
-
-    texts = [message.plain_text for message in sender.messages]
-    assert len(texts) == 3
-    assert texts[0].startswith("Actividades del jueves 10 de diciembre:")
-    assert "Taller ficticio" in texts[0]
-    assert "zona" in texts[1]
-    assert "Cómo preguntar" in texts[2]
-    assert source.calls == 1
-    captured = capsys.readouterr()
-    assert captured.out == "" and captured.err == ""
-    sent = repr(sender.messages)
-    for private in ("Narnia", "Valdebebas", TOKEN, str(CHAT)):
-        assert private not in sent
-
-
-WEEKEND_QUESTION = "Este finde en mi zona"
-
-
-def acknowledgements(harness: Harness) -> list[dict]:
-    return [
-        request
-        for request in harness.telegram.requests
-        if request["url"].endswith("/answerCallbackQuery")
+    assert harness.effects == [
+        ("accept_data_consent", CHAT),
+        ("accept_groq_consent", CHAT),
+        ("skip_key", CHAT),
+        ("remove_key", CHAT),
+        ("choose_area", CHAT, "Centro"),
+        ("answer_question", CHAT, "Este finde en mi zona"),
     ]
+    assert harness.telegram.acks[0] == {"callback_query_id": "cb-1"}
+    assert len(harness.telegram.acks) == 6
 
 
-def test_authorised_callback_is_acknowledged_and_answered_as_question() -> None:
-    harness = started(ok(callback(1, "weekend_home")), ok(), ok())
+def test_example_button_outside_the_active_step_repeats_the_pending_step() -> None:
+    harness = Harness(ok(callback(1, "weekend_home")), step=ChatStep.AWAITING_AREA)
 
     harness.run()
 
-    assert harness.answers == [WEEKEND_QUESTION]
-    assert harness.guides == []
-    (ack,) = acknowledgements(harness)
-    assert ack["method"] == "POST"
-    assert ack["url"] == f"/bot{TOKEN}/answerCallbackQuery"
-    assert ack["body"] == {"callback_query_id": "cb-1"}
-    assert ack["headers"] == {"Content-Type": "application/json"}
-    assert harness.telegram.requests[3]["body"]["offset"] == 2
+    assert harness.effects == [("repeat_step", CHAT)]
 
 
-@pytest.mark.parametrize(
-    ("key", "question"),
-    [
-        ("weekend_home", "Este finde en mi zona"),
-        ("tomorrow_home", "Mañana en mi zona"),
-        ("this_week_home", "Esta semana en mi zona"),
-        ("next_week_home", "La semana que viene en mi zona"),
-    ],
-)
-def test_each_catalogue_key_is_answered_with_its_question(
-    key: str, question: str
+@pytest.mark.parametrize("data", ["otra-cosa", 42, None])
+def test_unknown_callback_data_gets_help(data: object) -> None:
+    harness = Harness(ok(callback(1, data)))
+
+    harness.run()
+
+    assert harness.effects == [("send_guide", CHAT, ChatGuide.HELP)]
+
+
+@pytest.mark.parametrize("query_id", [None, 5])
+def test_callback_without_a_text_id_is_served_without_acknowledgement(
+    query_id: object,
 ) -> None:
-    harness = started(ok(callback(1, key)), ok())
+    harness = Harness(ok(callback(1, "weekend_home", query_id=query_id)))
 
     harness.run()
 
-    assert harness.answers == [question]
+    assert harness.effects == [("answer_question", CHAT, "Este finde en mi zona")]
+    assert harness.telegram.acks == []
 
 
-def test_callback_from_other_chat_is_ignored_without_ack() -> None:
-    harness = started(
-        ok(
-            callback(1, chat=OTHER_CHAT),
-            callback(2, chat=None),
-            callback(3, "/start", chat=OTHER_CHAT),
-        ),
-        ok(),
-    )
+def test_failed_acknowledgement_is_not_retried() -> None:
+    harness = Harness(ok(callback(1, "weekend_home")))
+    harness.telegram.ack_failure = RemoteDisconnected("fallo")
 
     harness.run()
 
-    assert harness.answers == [] and harness.guides == []
-    assert acknowledgements(harness) == []
-    assert harness.telegram.requests[2]["body"]["offset"] == 4
-
-
-def test_callbacks_from_other_chats_do_not_use_the_rate_limit() -> None:
-    noise = [callback(n, chat=OTHER_CHAT) for n in range(1, 21)]
-    harness = started(ok(*noise, message(30, "mia")))
-
-    harness.run()
-
-    assert harness.answers == ["mia"]
-    assert harness.guides == []
-
-
-def test_callbacks_share_the_rate_limit() -> None:
-    batch = [message(n, f"pregunta {n}") for n in range(1, 6)]
-    harness = started(
-        ok(*batch, callback(6, query_id="avisa"), callback(7, query_id="descarta")),
-        ok(),
-        lambda: _advance(
-            harness, 60.0, ok(callback(8, "tomorrow_home", query_id="ok"))
-        ),
-        ok(),
-    )
-
-    harness.run()
-
-    assert harness.guides == [ChatGuide.RATE_LIMITED]
-    assert harness.answers == [f"pregunta {n}" for n in range(1, 6)] + [
-        "Mañana en mi zona"
-    ]
-    assert [ack["body"]["callback_query_id"] for ack in acknowledgements(harness)] == [
-        "avisa",
-        "ok",
-    ]
-
-
-def test_messages_and_callbacks_count_in_the_same_window() -> None:
-    first = [callback(n, query_id=f"cb-{n}") for n in range(1, 6)]
-    harness = started(ok(*first, message(6, "mensaje")), *[ok()] * 5)
-
-    harness.run()
-
-    assert len(harness.answers) == 5
-    assert harness.guides == [ChatGuide.RATE_LIMITED]
-    assert len(acknowledgements(harness)) == 5
-
-
-@pytest.mark.parametrize(
-    "data", ["desconocida", "WEEKEND_HOME", "", "/start", 42, None, ["weekend_home"]]
-)
-def test_unknown_callback_key_gets_help(data: object) -> None:
-    harness = started(ok(callback(1, data)), ok())
-
-    harness.run()
-
-    assert harness.guides == [ChatGuide.HELP]
-    assert harness.answers == []
-    assert len(acknowledgements(harness)) == 1
-
-
-def test_callback_without_id_is_answered_without_ack() -> None:
-    harness = started(ok(callback(1, "tomorrow_home", query_id=None)))
-
-    harness.run()
-
-    assert harness.answers == ["Mañana en mi zona"]
-    assert acknowledgements(harness) == []
-
-
-def test_callback_with_non_text_id_is_answered_without_ack() -> None:
-    harness = started(ok(callback(1, "tomorrow_home", query_id=5)))
-
-    harness.run()
-
-    assert harness.answers == ["Mañana en mi zona"]
-    assert acknowledgements(harness) == []
-
-
-@pytest.mark.parametrize(
-    "failure",
-    [
-        pytest.param(OSError(f"fallo {TOKEN}"), id="network"),
-        pytest.param(RemoteDisconnected(TOKEN), id="http"),
-        pytest.param((500, b""), id="server-error"),
-        pytest.param((200, b"no es json"), id="invalid-body"),
-        pytest.param((429, b'{"ok": false}'), id="rate-limited"),
-    ],
-)
-def test_failed_acknowledgement_is_not_retried_and_the_question_is_answered(
-    failure: object,
-) -> None:
-    harness = started(ok(callback(1)), failure, ok())
-
-    harness.run()
-
-    assert harness.answers == [WEEKEND_QUESTION]
-    assert len(acknowledgements(harness)) == 1
-    assert harness.clock.sleeps == []
-    assert harness.telegram.requests[3]["body"]["offset"] == 2
-
-
-def test_delivery_failure_on_a_callback_keeps_polling() -> None:
-    harness = started(
-        ok(callback(1, query_id="a"), callback(2, "tomorrow_home", query_id="b")),
-        ok(),
-        ok(),
-        ok(),
-    )
-    harness.answer_failure = MessageDeliveryError()
-
-    harness.run()
-
-    assert harness.answers == [WEEKEND_QUESTION, "Mañana en mi zona"]
-    assert len(acknowledgements(harness)) == 2
-
-
-def test_delivery_failure_of_a_callback_guide_keeps_polling() -> None:
-    harness = started(
-        ok(callback(1, "desconocida"), message(2, "pregunta")), ok(), ok()
-    )
-
-    def failing_guide(guide: ChatGuide) -> None:
-        raise MessageDeliveryError
-
-    harness.guide = failing_guide  # type: ignore[method-assign]
-    harness.run()
-
-    assert harness.answers == ["pregunta"]
-
-
-@pytest.mark.parametrize(
-    "update",
-    [
-        {"update_id": 5, "callback_query": "no es un objeto"},
-        {"update_id": 5, "callback_query": {"id": "1", "message": "no es objeto"}},
-        {"update_id": 5, "callback_query": {"id": "1", "message": {"text": "x"}}},
-        {
-            "update_id": 5,
-            "callback_query": {
-                "id": "1",
-                "data": "weekend_home",
-                "message": {"chat": {"id": str(CHAT)}},
-            },
-        },
-        {
-            "update_id": 5,
-            "callback_query": {
-                "id": "1",
-                "data": "weekend_home",
-                "message": {"chat": {"id": True}},
-            },
-        },
-        {"update_id": 5, "inline_query": {"id": "1"}},
-    ],
-)
-def test_invalid_callbacks_are_ignored_and_the_offset_advances(update: dict) -> None:
-    harness = started(ok(update), ok())
-
-    harness.run()
-
-    assert harness.answers == [] and harness.guides == []
-    assert acknowledgements(harness) == []
-    assert harness.telegram.requests[2]["body"]["offset"] == 6
-
-
-def test_callback_handling_writes_nothing_to_output(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    harness = started(
-        ok(callback(1, "secreta-clave", query_id="id-privado"), callback(2)),
-        OSError(f"fallo {TOKEN}"),
-        ok(),
-        ok(),
-    )
-
-    harness.run()
-
-    captured = capsys.readouterr()
-    assert captured.out == "" and captured.err == ""
-    assert harness.guides == [ChatGuide.HELP]
-    assert harness.answers == [WEEKEND_QUESTION]
-
-
-Step = Callable[[], object]
+    assert len(harness.telegram.acks) == 1
+    assert harness.effects == [("answer_question", CHAT, "Este finde en mi zona")]
+    assert harness.sleeps == []

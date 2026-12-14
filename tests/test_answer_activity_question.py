@@ -24,7 +24,9 @@ from family_culture_bot.application.find_cultural_activities import (
     ActivitySourceError,
     CulturalActivitySummary,
 )
-from family_culture_bot.application.find_family_profile import FamilyProfileSummary
+from family_culture_bot.application.find_family_search_profile import (
+    FamilyProfileSummary,
+)
 from family_culture_bot.application.rich_message import RichMessage
 from family_culture_bot.application.send_weekly_recommendations import (
     MessageDeliveryError,
@@ -42,6 +44,7 @@ from family_culture_bot.infrastructure.sources.madrid_activity_source import (
 MONDAY = date(2026, 12, 7)
 TUESDAY = date(2026, 12, 8)
 THURSDAY = date(2026, 12, 10)
+CHAT_ID = 12345
 HOME = "Zona-Centinela-Alfa"
 NEARBY = "Zona-Centinela-Beta"
 OTHER = "Zona-Centinela-Gamma"
@@ -85,7 +88,8 @@ class Sender:
         self.messages: list[RichMessage] = []
         self.failure = failure
 
-    def send_message(self, message: RichMessage) -> None:
+    def send_message(self, chat_id: int, message: RichMessage) -> None:
+        assert chat_id == CHAT_ID
         if self.failure is not None:
             raise self.failure
         self.messages.append(message)
@@ -114,6 +118,7 @@ def ask(
     sender = sender if sender is not None else Sender()
     kind = answer_activity_question(
         "pregunta ficticia",
+        chat_id=CHAT_ID,
         interpreter=Interpreter(result),
         source=source,
         sender=sender,
@@ -135,6 +140,7 @@ def test_answers_area_and_weekday_question() -> None:
 
     kind = answer_activity_question(
         "¿Hay algo en Valdebebas este jueves?",
+        chat_id=CHAT_ID,
         interpreter=LocalQueryInterpreter(YamlAreaMapReader().find_area_map()),
         source=source,
         sender=sender,
@@ -272,6 +278,7 @@ def test_answer_ignores_delivery_log(
 
     assert set(parameters) == {
         "question",
+        "chat_id",
         "interpreter",
         "source",
         "sender",
@@ -356,6 +363,7 @@ def test_answers_never_repeat_the_question_zone_or_age_band() -> None:
 
     answer_activity_question(
         question,
+        chat_id=CHAT_ID,
         interpreter=LocalQueryInterpreter(YamlAreaMapReader().find_area_map()),
         source=source,
         sender=sender,
@@ -403,6 +411,7 @@ def test_district_name_from_the_agenda_reaches_the_filter() -> None:
 
     kind = answer_activity_question(
         "¿Hay algo en Valdebebas este jueves?",
+        chat_id=CHAT_ID,
         interpreter=LocalQueryInterpreter(YamlAreaMapReader().find_area_map()),
         source=MadridActivitySource(lambda: payload),
         sender=sender,
@@ -422,6 +431,7 @@ def ask_real(
     sender = Sender()
     kind = answer_activity_question(
         question,
+        chat_id=CHAT_ID,
         interpreter=LocalQueryInterpreter(YamlAreaMapReader().find_area_map()),
         source=source,
         sender=sender,
@@ -436,6 +446,7 @@ def test_home_area_of_the_profile_reaches_the_interpreter() -> None:
 
     answer_activity_question(
         "pregunta ficticia",
+        chat_id=CHAT_ID,
         interpreter=interpreter,
         source=Source(ActivitySearchResult((), 0)),
         sender=Sender(),
@@ -500,6 +511,7 @@ def ask_with_fallback(
     sender = sender if sender is not None else Sender()
     kind = answer_activity_question(
         "pregunta ficticia",
+        chat_id=CHAT_ID,
         interpreter=local_interpreter,
         fallback_interpreter=fallback,
         source=source,
@@ -616,6 +628,7 @@ def test_home_area_clarification_skips_fallback() -> None:
 
     kind = answer_activity_question(
         "este finde en mi zona",
+        chat_id=CHAT_ID,
         interpreter=LocalQueryInterpreter(YamlAreaMapReader().find_area_map()),
         fallback_interpreter=fallback,
         source=source,

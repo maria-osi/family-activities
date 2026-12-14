@@ -57,6 +57,12 @@ class AreaMap:
     def find_area_names(self) -> tuple[str, ...]:
         return tuple(self._index)
 
+    def find_district_names(self) -> tuple[str, ...]:
+        """Devuelve los distritos del mapa, ordenados, tal como se escribieron."""
+        return tuple(
+            sorted({district for found in self._index.values() for district in found})
+        )
+
 
 @dataclass(frozen=True)
 class ActivityQuestion:

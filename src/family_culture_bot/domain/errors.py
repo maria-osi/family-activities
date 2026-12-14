@@ -4,6 +4,7 @@ from enum import Enum, StrEnum
 class ErrorKind(StrEnum):
     VALIDATION = "VALIDATION"
     NOT_FOUND = "NOT_FOUND"
+    CONFLICT = "CONFLICT"
 
 
 class ErrorLabel(Enum):
@@ -25,6 +26,11 @@ class ErrorLabel(Enum):
     ACTIVITY_SOURCE_URL = "activity.source_url"
     DELIVERY_DATE = "delivery.date"
     AREA_MAP = "area_map"
+    FAMILY_STATE = "family.state"
+    FAMILY_CAP = "family.cap"
+    FAMILY_CHILD_AGES = "family.child_ages"
+    PROFILE_DEFAULTS = "profile_defaults"
+    PRIVACY_NOTICE = "privacy_notice"
 
 
 class ErrorReason(Enum):
@@ -33,6 +39,7 @@ class ErrorReason(Enum):
     INVALID_YAML = "invalid_yaml"
     INVALID_SHAPE = "invalid_shape"
     INVALID = "invalid"
+    LIMIT_REACHED = "limit_reached"
 
 
 class DomainError(ValueError):
@@ -146,6 +153,50 @@ _ERRORS = {
     (ErrorLabel.AREA_MAP, ErrorReason.INVALID_SHAPE): (
         ErrorKind.VALIDATION,
         "La estructura del mapa de zonas no es válida.",
+    ),
+    (ErrorLabel.PROFILE_DEFAULTS, ErrorReason.MISSING): (
+        ErrorKind.NOT_FOUND,
+        "No se encontró el archivo de los valores por defecto del perfil.",
+    ),
+    (ErrorLabel.PROFILE_DEFAULTS, ErrorReason.UNREADABLE): (
+        ErrorKind.VALIDATION,
+        "No se pudo leer el archivo de los valores por defecto del perfil.",
+    ),
+    (ErrorLabel.PROFILE_DEFAULTS, ErrorReason.INVALID_YAML): (
+        ErrorKind.VALIDATION,
+        "El YAML de los valores por defecto del perfil no es válido.",
+    ),
+    (ErrorLabel.PROFILE_DEFAULTS, ErrorReason.INVALID_SHAPE): (
+        ErrorKind.VALIDATION,
+        "La estructura de los valores por defecto del perfil no es válida.",
+    ),
+    (ErrorLabel.PRIVACY_NOTICE, ErrorReason.MISSING): (
+        ErrorKind.NOT_FOUND,
+        "No se encontró el archivo de la información de protección de datos.",
+    ),
+    (ErrorLabel.PRIVACY_NOTICE, ErrorReason.UNREADABLE): (
+        ErrorKind.VALIDATION,
+        "No se pudo leer el archivo de la información de protección de datos.",
+    ),
+    (ErrorLabel.PRIVACY_NOTICE, ErrorReason.INVALID_YAML): (
+        ErrorKind.VALIDATION,
+        "El YAML de la información de protección de datos no es válido.",
+    ),
+    (ErrorLabel.PRIVACY_NOTICE, ErrorReason.INVALID_SHAPE): (
+        ErrorKind.VALIDATION,
+        "La estructura de la información de protección de datos no es válida.",
+    ),
+    (ErrorLabel.FAMILY_STATE, ErrorReason.INVALID): (
+        ErrorKind.CONFLICT,
+        "El paso no corresponde al estado del alta.",
+    ),
+    (ErrorLabel.FAMILY_CAP, ErrorReason.LIMIT_REACHED): (
+        ErrorKind.CONFLICT,
+        "Se alcanzó el número máximo de familias.",
+    ),
+    (ErrorLabel.FAMILY_CHILD_AGES, ErrorReason.INVALID): (
+        ErrorKind.VALIDATION,
+        "La franja de edad no es válida.",
     ),
 }
 

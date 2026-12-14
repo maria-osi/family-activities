@@ -76,15 +76,15 @@ class FakeTelegram:
 
 def make_sender(telegram: FakeTelegram, sleeps: list[float]) -> TelegramMessageSender:
     return TelegramMessageSender(
-        TOKEN, CHAT_ID, connection_factory=telegram, sleep=sleeps.append
+        TOKEN, connection_factory=telegram, sleep=sleeps.append
     )
 
 
-def test_sends_only_to_configured_private_chat():
+def test_sends_to_the_chat_given_with_each_message():
     telegram = FakeTelegram((200, OK))
     sleeps: list[float] = []
 
-    make_sender(telegram, sleeps).send_message(TEXT)
+    make_sender(telegram, sleeps).send_message(CHAT_ID, TEXT)
 
     assert len(telegram.requests) == 1
     request = telegram.requests[0]
@@ -97,10 +97,10 @@ def test_sends_only_to_configured_private_chat():
 
 @pytest.mark.parametrize("chat_id", [0, -1, -100123, "42", 4.2, True, None])
 def test_rejects_non_private_chat(chat_id):
+    sender = make_sender(FakeTelegram(), [])
+
     with pytest.raises(ValueError) as error:
-        TelegramMessageSender(
-            TOKEN, chat_id, connection_factory=FakeTelegram(), sleep=lambda _: None
-        )
+        sender.send_message(chat_id, TEXT)
 
     assert TOKEN not in str(error.value)
 
@@ -109,14 +109,14 @@ def test_rejects_non_private_chat(chat_id):
 def test_rejects_empty_token(token):
     with pytest.raises(ValueError):
         TelegramMessageSender(
-            token, CHAT_ID, connection_factory=FakeTelegram(), sleep=lambda _: None
+            token, connection_factory=FakeTelegram(), sleep=lambda _: None
         )
 
 
 def test_request_contains_only_text_and_chat():
     telegram = FakeTelegram((200, OK))
 
-    make_sender(telegram, []).send_message(TEXT)
+    make_sender(telegram, []).send_message(CHAT_ID, TEXT)
 
     body = json.loads(telegram.requests[0]["body"])
     assert body["text"] == "Resumen ficticio del fin de semana"
@@ -138,7 +138,7 @@ def test_retries_transient_errors_with_limit():
     sleeps: list[float] = []
 
     with pytest.raises(MessageDeliveryError):
-        make_sender(telegram, sleeps).send_message(TEXT)
+        make_sender(telegram, sleeps).send_message(CHAT_ID, TEXT)
 
     assert telegram.connections == 3
     assert sleeps == [1.0, 2.0]
@@ -151,7 +151,7 @@ def test_transient_error_then_success_confirms():
     )
     sleeps: list[float] = []
 
-    make_sender(telegram, sleeps).send_message(TEXT)
+    make_sender(telegram, sleeps).send_message(CHAT_ID, TEXT)
 
     assert telegram.connections == 3
     assert sleeps == [1.0, 2.0]
@@ -163,7 +163,7 @@ def test_rate_limit_respects_retry_after():
     telegram = FakeTelegram((429, limited), (200, OK))
     sleeps: list[float] = []
 
-    make_sender(telegram, sleeps).send_message(TEXT)
+    make_sender(telegram, sleeps).send_message(CHAT_ID, TEXT)
 
     assert sleeps == [7.0]
 
@@ -173,7 +173,7 @@ def test_retry_after_is_capped():
     telegram = FakeTelegram((429, limited), (200, OK))
     sleeps: list[float] = []
 
-    make_sender(telegram, sleeps).send_message(TEXT)
+    make_sender(telegram, sleeps).send_message(CHAT_ID, TEXT)
 
     assert sleeps == [60.0]
 
@@ -182,7 +182,7 @@ def test_rate_limit_without_retry_after_uses_backoff():
     telegram = FakeTelegram((429, b"no es json"), (200, OK))
     sleeps: list[float] = []
 
-    make_sender(telegram, sleeps).send_message(TEXT)
+    make_sender(telegram, sleeps).send_message(CHAT_ID, TEXT)
 
     assert sleeps == [1.0]
 
@@ -193,7 +193,7 @@ def test_permanent_error_is_not_retried(status):
     sleeps: list[float] = []
 
     with pytest.raises(MessageDeliveryError):
-        make_sender(telegram, sleeps).send_message(TEXT)
+        make_sender(telegram, sleeps).send_message(CHAT_ID, TEXT)
 
     assert telegram.connections == 1
     assert sleeps == []
@@ -214,7 +214,7 @@ def test_errors_do_not_leak_token(steps):
     telegram = FakeTelegram(*steps)
 
     with pytest.raises(MessageDeliveryError) as error:
-        make_sender(telegram, []).send_message(TEXT)
+        make_sender(telegram, []).send_message(CHAT_ID, TEXT)
 
     exception = error.value
     shown = " ".join(
@@ -236,7 +236,7 @@ def test_ok_false_is_unconfirmed(payload):
     sleeps: list[float] = []
 
     with pytest.raises(MessageDeliveryError):
-        make_sender(telegram, sleeps).send_message(TEXT)
+        make_sender(telegram, sleeps).send_message(CHAT_ID, TEXT)
 
     assert telegram.connections == 1
     assert sleeps == []
@@ -244,14 +244,14 @@ def test_ok_false_is_unconfirmed(payload):
 
 def sent_text(message: RichMessage) -> str:
     telegram = FakeTelegram((200, OK))
-    make_sender(telegram, []).send_message(message)
+    make_sender(telegram, []).send_message(CHAT_ID, message)
     return json.loads(telegram.requests[0]["body"])["text"]
 
 
 def test_request_body_has_html_parse_mode():
     telegram = FakeTelegram((200, OK))
 
-    make_sender(telegram, []).send_message(TEXT)
+    make_sender(telegram, []).send_message(CHAT_ID, TEXT)
 
     assert json.loads(telegram.requests[0]["body"]) == {
         "chat_id": CHAT_ID,
@@ -268,7 +268,7 @@ def test_buttons_become_inline_keyboard():
         (MessageButton("Primera", "first_key"), MessageButton("Segunda", "second")),
     )
 
-    make_sender(telegram, []).send_message(message)
+    make_sender(telegram, []).send_message(CHAT_ID, message)
 
     body = json.loads(telegram.requests[0]["body"])
     assert body["reply_markup"] == {
@@ -283,7 +283,7 @@ def test_buttons_become_inline_keyboard():
 def test_message_without_buttons_has_no_reply_markup():
     telegram = FakeTelegram((200, OK))
 
-    make_sender(telegram, []).send_message(TEXT)
+    make_sender(telegram, []).send_message(CHAT_ID, TEXT)
 
     assert "reply_markup" not in json.loads(telegram.requests[0]["body"])
 
@@ -360,7 +360,7 @@ def test_client_error_is_not_retried_nor_resent_as_plain_text():
 
     with pytest.raises(MessageDeliveryError) as error:
         make_sender(telegram, sleeps).send_message(
-            RichMessage((TextSpan("t", bold=True),))
+            CHAT_ID, RichMessage((TextSpan("t", bold=True),))
         )
 
     assert len(telegram.requests) == 1

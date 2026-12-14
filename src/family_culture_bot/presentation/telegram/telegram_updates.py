@@ -1,19 +1,29 @@
 import json
-from collections import deque
+import logging
 from collections.abc import Callable
+from dataclasses import dataclass
 from http import HTTPStatus
 from http.client import HTTPException, HTTPSConnection
 from typing import Protocol
 
 from family_culture_bot.application.chat_examples import find_chat_example_question
+from family_culture_bot.application.check_message_rate import RateVerdict
+from family_culture_bot.application.find_chat_step import ChatStep
+from family_culture_bot.application.registration_buttons import (
+    AREA_KEY_PREFIX,
+    CONSENT_DATA_KEY,
+    CONSENT_GROQ_KEY,
+    REMOVE_KEY_KEY,
+    SKIP_KEY_KEY,
+)
 from family_culture_bot.application.send_chat_guide import ChatGuide
 from family_culture_bot.application.send_weekly_recommendations import (
     MessageDeliveryError,
 )
 
 MAX_QUESTION_LENGTH = 300
-MAX_MESSAGES_PER_MINUTE = 5
-_RATE_WINDOW_SECONDS = 60.0
+_LOGGER = logging.getLogger(__name__)
+_CONFLICT_WAIT_SECONDS = 5.0
 _HOST = "api.telegram.org"
 _POLL_TIMEOUT_SECONDS = 30
 _SOCKET_TIMEOUT_SECONDS = 40
@@ -124,6 +134,9 @@ class _UpdatesClient:
             raise TelegramTokenRejectedError from None
         if status == HTTPStatus.TOO_MANY_REQUESTS:
             raise _TransientError(_retry_after(payload))
+        if status == HTTPStatus.CONFLICT:
+            # Durante un redespliegue otro proceso pide actualizaciones a la vez.
+            raise _TransientError(_CONFLICT_WAIT_SECONDS)
         raise _TransientError
 
     def answer_callback_query(self, callback_query_id: str) -> None:
@@ -146,41 +159,45 @@ class _UpdatesClient:
             return
 
 
-class _RateLimiter:
-    def __init__(self, monotonic: Callable[[], float]) -> None:
-        self._monotonic = monotonic
-        self._accepted: deque[float] = deque()
-        self._warned = False
+@dataclass(frozen=True, slots=True)
+class ChatActions:
+    """Casos de uso que el long polling reparte; el chat llega siempre primero."""
 
-    def check(self) -> str:
-        """Devuelve `accept`, `warn` o `drop` para el mensaje que llega."""
-        now = self._monotonic()
-        while self._accepted and now - self._accepted[0] >= _RATE_WINDOW_SECONDS:
-            self._accepted.popleft()
-        if len(self._accepted) < MAX_MESSAGES_PER_MINUTE:
-            self._accepted.append(now)
-            self._warned = False
-            return "accept"
-        if self._warned:
-            return "drop"
-        self._warned = True
-        return "warn"
+    check_rate: Callable[[int], RateVerdict]
+    find_step: Callable[[int], ChatStep]
+    start_registration: Callable[[int], object]
+    accept_data_consent: Callable[[int], object]
+    accept_groq_consent: Callable[[int], object]
+    choose_area: Callable[[int, str], object]
+    choose_ages: Callable[[int, str], object]
+    skip_key: Callable[[int], object]
+    save_key: Callable[[int, int, str], object]
+    request_key_change: Callable[[int], object]
+    remove_key: Callable[[int], object]
+    restart_profile: Callable[[int], object]
+    erase_data: Callable[[int], object]
+    show_privacy: Callable[[int], object]
+    repeat_step: Callable[[int], object]
+    answer_question: Callable[[int, str], object]
+    send_guide: Callable[[int, ChatGuide], object]
+    find_last_update_id: Callable[[], int | None]
+    save_last_update_id: Callable[[int], object]
 
 
 def run_telegram_updates(
-    answer_question: Callable[[str], object],
-    send_guide: Callable[[ChatGuide], object],
+    actions: ChatActions,
     *,
     token: str,
-    chat_id: int,
     connection_factory: Callable[[], _Connection] = _open_telegram_connection,
-    monotonic: Callable[[], float],
     sleep: Callable[[float], None],
     should_stop: Callable[[], bool],
 ) -> None:
-    """Lee los mensajes del chat autorizado por long polling hasta `should_stop`."""
+    """Atiende por long polling los chats privados hasta `should_stop`.
+
+    Retoma desde el último `update_id` guardado y lo avanza tras atender cada
+    actualización, también si su proceso falla.
+    """
     client = _UpdatesClient(token, connection_factory)
-    limiter = _RateLimiter(monotonic)
     backoff = _INITIAL_BACKOFF_SECONDS
 
     def wait(error: _TransientError) -> None:
@@ -192,19 +209,8 @@ def run_telegram_updates(
             delay = min(max(error.retry_after, 0.0), _MAX_BACKOFF_SECONDS)
         sleep(delay)
 
-    offset: int | None = None
-    while offset is None and not should_stop():
-        try:
-            pending = client.get_updates(-1, 0, allowed=False)
-        except _TransientError as error:
-            wait(error)
-            continue
-        backoff = _INITIAL_BACKOFF_SECONDS
-        ids = [i for i in map(_update_id, pending) if i is not None]
-        offset = max(ids) + 1 if ids else 0
-
-    if offset is None:
-        return
+    last_update_id = actions.find_last_update_id()
+    offset = 0 if last_update_id is None else last_update_id + 1
     while not should_stop():
         try:
             updates = client.get_updates(offset, _POLL_TIMEOUT_SECONDS)
@@ -214,104 +220,147 @@ def run_telegram_updates(
         backoff = _INITIAL_BACKOFF_SECONDS
         for update in updates:
             update_id = _update_id(update)
-            if update_id is None:
+            if update_id is None or update_id < offset:
                 continue
-            offset = max(offset, update_id + 1)
-            _handle_update(
-                update, chat_id, limiter, client, answer_question, send_guide
-            )
+            try:
+                _dispatch_update(update, client, actions)
+            except MessageDeliveryError:
+                _LOGGER.warning("event=reply_delivery_failed")
+            except Exception:  # noqa: BLE001
+                # Un fallo no debe atascar la cola: se anota sin datos y sigue.
+                _LOGGER.warning("event=update_failed")
+            offset = update_id + 1
+            actions.save_last_update_id(update_id)
 
 
-def _message_text(message: dict[str, object]) -> str | None:
-    text = message.get("text")
-    return text if isinstance(text, str) else None
-
-
-def _is_authorized(message: object, chat_id: int) -> bool:
+def _private_chat_id(message: object) -> int | None:
+    """Devuelve el chat de un mensaje de chat privado, o `None` si es otro tipo."""
     if not isinstance(message, dict):
-        return False
+        return None
     chat = message.get("chat")
-    if not isinstance(chat, dict):
-        return False
+    if not isinstance(chat, dict) or chat.get("type") != "private":
+        return None
     value = chat.get("id")
-    return type(value) is int and value == chat_id
+    return value if type(value) is int and value > 0 else None
 
 
-def _handle_update(
-    update: dict[str, object],
-    chat_id: int,
-    limiter: _RateLimiter,
-    client: _UpdatesClient,
-    answer_question: Callable[[str], object],
-    send_guide: Callable[[ChatGuide], object],
+def _dispatch_update(
+    update: dict[str, object], client: _UpdatesClient, actions: ChatActions
 ) -> None:
     message = update.get("message")
     if isinstance(message, dict):
-        _handle_message(message, chat_id, limiter, answer_question, send_guide)
+        chat_id = _private_chat_id(message)
+        if chat_id is not None:
+            _dispatch_message(message, chat_id, actions)
         return
     callback_query = update.get("callback_query")
     if isinstance(callback_query, dict):
-        _handle_callback_query(
-            callback_query, chat_id, limiter, client, answer_question, send_guide
-        )
+        chat_id = _private_chat_id(callback_query.get("message"))
+        if chat_id is not None:
+            _dispatch_callback_query(callback_query, chat_id, client, actions)
 
 
-def _handle_callback_query(
+def _command(text: str) -> str | None:
+    """Devuelve el comando de un texto que empieza por «/», sin `@bot`."""
+    if not text.startswith("/"):
+        return None
+    return text.split(maxsplit=1)[0].split("@", 1)[0].lower()
+
+
+def _dispatch_message(
+    message: dict[str, object], chat_id: int, actions: ChatActions
+) -> None:
+    verdict = actions.check_rate(chat_id)
+    if verdict is RateVerdict.DROP:
+        return
+    if verdict is RateVerdict.WARN:
+        actions.send_guide(chat_id, ChatGuide.RATE_LIMITED)
+        return
+    step = actions.find_step(chat_id)
+    raw_text = message.get("text")
+    text = raw_text.strip() if isinstance(raw_text, str) else None
+    command = None if text is None else _command(text)
+    if command == "/borrar":
+        actions.erase_data(chat_id)
+    elif command == "/privacidad":
+        actions.show_privacy(chat_id)
+    elif step is ChatStep.NEW:
+        actions.start_registration(chat_id)
+    elif text is None:
+        actions.send_guide(chat_id, ChatGuide.TEXT_ONLY)
+    elif step is not ChatStep.ACTIVE:
+        _dispatch_pending_step(message, chat_id, step, text, command, actions)
+    elif command == "/clave":
+        actions.request_key_change(chat_id)
+    elif command == "/perfil":
+        actions.restart_profile(chat_id)
+    elif command is not None:
+        actions.send_guide(chat_id, ChatGuide.HELP)
+    elif len(text) > MAX_QUESTION_LENGTH:
+        actions.send_guide(chat_id, ChatGuide.TOO_LONG)
+    else:
+        actions.answer_question(chat_id, text)
+
+
+def _dispatch_pending_step(
+    message: dict[str, object],
+    chat_id: int,
+    step: ChatStep,
+    text: str,
+    command: str | None,
+    actions: ChatActions,
+) -> None:
+    if command is None and step is ChatStep.AWAITING_AGES:
+        actions.choose_ages(chat_id, text)
+        return
+    message_id = message.get("message_id")
+    if (
+        command is None
+        and step in (ChatStep.AWAITING_KEY, ChatStep.AWAITING_NEW_KEY)
+        and type(message_id) is int
+    ):
+        actions.save_key(chat_id, message_id, text)
+        return
+    actions.repeat_step(chat_id)
+
+
+def _dispatch_callback_query(
     callback_query: dict[str, object],
     chat_id: int,
-    limiter: _RateLimiter,
     client: _UpdatesClient,
-    answer_question: Callable[[str], object],
-    send_guide: Callable[[ChatGuide], object],
+    actions: ChatActions,
 ) -> None:
-    if not _is_authorized(callback_query.get("message"), chat_id):
-        return
-    verdict = limiter.check()
-    if verdict == "drop":
+    verdict = actions.check_rate(chat_id)
+    if verdict is RateVerdict.DROP:
         return
     callback_query_id = callback_query.get("id")
     if isinstance(callback_query_id, str):
         client.answer_callback_query(callback_query_id)
-    try:
-        if verdict == "warn":
-            send_guide(ChatGuide.RATE_LIMITED)
-            return
-        data = callback_query.get("data")
-        question = find_chat_example_question(data) if isinstance(data, str) else None
-        if question is None:
-            send_guide(ChatGuide.HELP)
-        else:
-            answer_question(question)
-    except MessageDeliveryError:
+    if verdict is RateVerdict.WARN:
+        actions.send_guide(chat_id, ChatGuide.RATE_LIMITED)
         return
+    data = callback_query.get("data")
+    if not isinstance(data, str):
+        actions.send_guide(chat_id, ChatGuide.HELP)
+    elif data == CONSENT_DATA_KEY:
+        actions.accept_data_consent(chat_id)
+    elif data == CONSENT_GROQ_KEY:
+        actions.accept_groq_consent(chat_id)
+    elif data == SKIP_KEY_KEY:
+        actions.skip_key(chat_id)
+    elif data == REMOVE_KEY_KEY:
+        actions.remove_key(chat_id)
+    elif data.startswith(AREA_KEY_PREFIX):
+        actions.choose_area(chat_id, data[len(AREA_KEY_PREFIX) :])
+    else:
+        _dispatch_example(data, chat_id, actions)
 
 
-def _handle_message(
-    message: dict[str, object],
-    chat_id: int,
-    limiter: _RateLimiter,
-    answer_question: Callable[[str], object],
-    send_guide: Callable[[ChatGuide], object],
-) -> None:
-    if not _is_authorized(message, chat_id):
-        return
-    verdict = limiter.check()
-    if verdict == "drop":
-        return
-    try:
-        if verdict == "warn":
-            send_guide(ChatGuide.RATE_LIMITED)
-            return
-        text = _message_text(message)
-        if text is None:
-            send_guide(ChatGuide.TEXT_ONLY)
-            return
-        question = text.strip()
-        if question.startswith("/"):
-            send_guide(ChatGuide.HELP)
-        elif len(question) > MAX_QUESTION_LENGTH:
-            send_guide(ChatGuide.TOO_LONG)
-        else:
-            answer_question(question)
-    except MessageDeliveryError:
-        return
+def _dispatch_example(data: str, chat_id: int, actions: ChatActions) -> None:
+    question = find_chat_example_question(data)
+    if question is None:
+        actions.send_guide(chat_id, ChatGuide.HELP)
+    elif actions.find_step(chat_id) is ChatStep.ACTIVE:
+        actions.answer_question(chat_id, question)
+    else:
+        actions.repeat_step(chat_id)

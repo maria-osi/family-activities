@@ -13,7 +13,9 @@ from family_culture_bot.application.find_cultural_activities import (
     ActivitySourceError,
     find_cultural_activities,
 )
-from family_culture_bot.application.find_family_profile import FamilyProfileSummary
+from family_culture_bot.application.find_family_search_profile import (
+    FamilyProfileSummary,
+)
 from family_culture_bot.application.send_weekly_recommendations import MessageSender
 
 __all__ = ["ChatAnswerKind"]
@@ -80,6 +82,7 @@ _KIND_BY_TOPIC = {
 def answer_activity_question(
     question: str,
     *,
+    chat_id: int,
     interpreter: QueryInterpreter,
     source: ActivitySource,
     sender: MessageSender,
@@ -106,9 +109,10 @@ def answer_activity_question(
     if isinstance(interpreted, ClarificationRequest):
         kind = _KIND_BY_TOPIC[interpreted.topic]
         sender.send_message(
+            chat_id,
             compose_activity_answer(
                 kind, (), today, today, ai_interpreted=ai_interpreted
-            )
+            ),
         )
         return kind
 
@@ -140,6 +144,7 @@ def answer_activity_question(
         else:
             kind = ChatAnswerKind.NO_MATCHES
     sender.send_message(
+        chat_id,
         compose_activity_answer(
             kind,
             activities,
@@ -147,6 +152,6 @@ def answer_activity_question(
             end_date,
             partial_failure=partial_failure,
             ai_interpreted=ai_interpreted,
-        )
+        ),
     )
     return kind

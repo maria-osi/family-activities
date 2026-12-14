@@ -16,27 +16,35 @@ from family_culture_bot.application.rich_message import RichMessage
 from family_culture_bot.domain.weekly_delivery import (
     find_activity_fingerprint,
     find_delivery_window,
-    find_retention_cutoff,
 )
 
 
 class MessageDeliveryError(RuntimeError):
-    def __init__(self, *, cause: BaseException | None = None) -> None:
+    """`permanent` indica que reintentar no sirve (el chat rechaza el mensaje)."""
+
+    def __init__(
+        self, *, cause: BaseException | None = None, permanent: bool = False
+    ) -> None:
         super().__init__("No se pudo entregar el mensaje.")
         self.cause = cause
+        self.permanent = permanent
 
 
 class MessageSender(Protocol):
-    def send_message(self, message: RichMessage) -> None: ...
+    def send_message(self, chat_id: int, message: RichMessage) -> None: ...
+
+    def delete_message(self, chat_id: int, message_id: int) -> None: ...
 
 
 class DeliveryLog(Protocol):
-    def find_confirmed_delivery(self, friday: date) -> bool: ...
+    def find_confirmed_delivery(self, chat_id: int, friday: date) -> bool: ...
 
-    def find_delivered_fingerprints(self) -> frozenset[str]: ...
+    def find_confirmed_delivery_count(self, chat_id: int) -> int: ...
+
+    def find_delivered_fingerprints(self, chat_id: int) -> frozenset[str]: ...
 
     def record_confirmed_delivery(
-        self, friday: date, fingerprints: tuple[str, ...]
+        self, chat_id: int, friday: date, fingerprints: tuple[str, ...]
     ) -> None: ...
 
     def purge_expired_deliveries(self, before: date) -> None: ...
@@ -57,13 +65,13 @@ def send_weekly_recommendations(
     log: DeliveryLog,
     delivery_date: date,
     *,
+    chat_id: int,
     home_area: str | None = None,
     nearby_areas: tuple[str, ...] = (),
     child_age_bands: tuple[tuple[int, int], ...] = (),
 ) -> WeeklyDeliveryOutcome:
     window_start, window_end = find_delivery_window(delivery_date)
-    log.purge_expired_deliveries(find_retention_cutoff(delivery_date))
-    if log.find_confirmed_delivery(delivery_date):
+    if log.find_confirmed_delivery(chat_id, delivery_date):
         return WeeklyDeliveryOutcome.ALREADY_DELIVERED
 
     try:
@@ -84,7 +92,7 @@ def send_weekly_recommendations(
         partial_failure = False
     else:
         partial_failure = result.failed_source_count > 0
-        delivered = log.find_delivered_fingerprints()
+        delivered = log.find_delivered_fingerprints(chat_id)
         activities = tuple(
             activity
             for activity in result.activities
@@ -103,8 +111,9 @@ def send_weekly_recommendations(
     digest = compose_weekly_digest(
         kind, activities, delivery_date, partial_failure=partial_failure
     )
-    sender.send_message(digest.message)
+    sender.send_message(chat_id, digest.message)
     log.record_confirmed_delivery(
+        chat_id,
         delivery_date,
         tuple(
             find_activity_fingerprint(activity.source_url, activity.start_date)

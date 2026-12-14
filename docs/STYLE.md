@@ -38,7 +38,8 @@ Normas de código de Family Culture Bot. Complementan el mapa de capas de [ARCHI
 ## Datos personales
 
 - No se guardan nombres de menores, apellidos, fechas de nacimiento ni el identificador del chat fuera del entorno y del adaptador. El detalle está en [CONSTITUTION.md](CONSTITUTION.md) y en [dpia.md](dpia.md).
-- Los perfiles privados (`config/profiles.yml`) y `.env` no se suben a Git.
+- `.env`, bases SQLite y cualquier exportación real no se suben a Git.
+- Los YAML versionados contienen solo valores por defecto y textos sin datos reales.
 
 ## Pruebas
 

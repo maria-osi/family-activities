@@ -1,53 +1,33 @@
 # Hoja de ruta de Family Culture Bot
 
-El primer despliegue entregará recomendaciones de actividades infantiles cada viernes por Telegram, en español, a una sola persona adulta en su chat privado en Madrid. El último hito responde preguntas desde el mismo chat con un intérprete local por reglas y, de forma opcional, con Groq cuando el intérprete local pide aclarar la zona o la fecha; la redacción con Groq queda para otra entrega. La tarea programada de Codex que ya hace la búsqueda semanal servirá de referencia para validar el envío de Telegram.
+## Entregado
 
-El alcance cubre el descubrimiento y la recomendación de actividades respaldadas por fuentes verificables. Quedan fuera el alta automática de otras familias, la compra de entradas, las reservas y las garantías de disponibilidad o idoneidad. Si la fuente omite un detalle opcional, el bot lo indica: «sin confirmar» para el precio y «sin detectar» para la edad.
+- catálogo de actividades municipales y de bibliotecas;
+- filtros por fecha, zona, distancia y franja de edad;
+- preguntas en lenguaje natural con intérprete local y Groq opcional;
+- alta multiusuario con consentimientos separados;
+- perfiles, claves cifradas e historial aislados por familia;
+- `/privacidad`, `/perfil`, `/clave` y `/borrar`;
+- envío semanal por familia en `Europe/Madrid`;
+- SQLite con migraciones, retención y datos bloqueados;
+- contenedor, GitHub Actions y despliegue en Railway con volumen europeo.
 
-## Orden de entrega
+## Cierre operativo de la entrega en la nube
 
-La aplicación arranca en local, carga el perfil piloto y selecciona actividades de la agenda municipal. Los pasos 7 (el resumen semanal en Telegram) y 9 (las preguntas en el chat) están entregados. Del paso 8 quedan pendientes la validación manual con envío real y los dos viernes en paralelo. Las dependencias se refieren a los pasos de esta tabla.
+- observar una semana completa de consumo y confirmar el límite mensual;
+- configurar un límite de uso del workspace;
+- decidir y probar el calendario de copias del volumen;
+- comprobar dos familias reales y un redespliegue desde `main`;
+- validar con asesoría el plazo de tres años para datos bloqueados;
+- revisar periódicamente DPA, DPF y subencargados de Railway.
 
-| Paso | Tipo y título propuesto | Objetivo | Depende de | Criterio de aceptación |
-| --- | --- | --- | --- | --- |
-| 1 | `knowledge` · Capture the working weekly search behavior | Extraer de la tarea de Codex sus fuentes, filtros y formato. | — | Guardar ejemplos sintéticos y una lista de criterios para comparar ambos envíos. |
-| 2 | `knowledge` · Define private pilot data handling | Concretar acceso, campos necesarios, conservación y condiciones de terceros. | 1 | Documentar las decisiones de tratamiento antes de desplegar con datos reales y definir cuándo puede activarse Groq. |
-| 3 | `chore` · Bootstrap the Python application | Preparar el paquete, el punto de entrada y las comprobaciones. | — | Una copia limpia instala y arranca la aplicación. Pasan `pytest`, Ruff y `lint-imports`. |
-| 4 | `feat` · Model family profiles and cultural activities | Definir el perfil, los filtros y la actividad normalizada. | 2, 3 | Cargar un perfil privado válido, rechazar configuraciones incoherentes y comprobar que el archivo real queda ignorado por Git. |
-| 5 | `feat` · Search trusted Madrid activity sources | Integrar primero una agenda oficial y ampliar la cobertura según lo observado en la tarea de Codex. | 1, 4 | Cada actividad conserva su enlace y procedencia. Una agenda vacía y un fallo de consulta generan resultados distintos. |
-| 6 | `feat` · Filter rank and deduplicate activities | Filtrar por fecha, zona, edad y presupuesto, deduplicar y ordenar las fichas de la agenda municipal. | 4, 5 | Las pruebas comprueban la elegibilidad con datos normalizados, la deduplicación de sesiones equivalentes y el orden estable. |
-| 7 | `feat` · Send weekly recommendations in Telegram | Entregar el resumen del viernes al chat autorizado. | 2, 6 | El envío usa `Europe/Madrid`, cubre del viernes de envío al domingo siguiente (3 días inclusivos) con la fecha de celebración como criterio de elegibilidad, incluye fecha, lugar, precio y un enlace como la palabra «Más información» con hipervínculo, con la edad detectada del título y la descripción de la ficha (o «sin detectar»), y los reintentos evitan repetir envíos confirmados. Los plazos de reintento constan en el [guía de uso](USAGE.md#reintentos-y-fallos-de-la-fuente). |
-| 8 | `chore` · Deploy and validate the private bot | Operar el bot y comparar su resumen con el de Codex. | 7 | Completar dos viernes en paralelo y revisar cobertura, adecuación, enlaces y entrega. Si la comparación es satisfactoria, se podrá retirar la tarea de Codex. Estado: el servicio local y su [guía de operación](operations.md) están entregados; quedan pendientes la validación manual con envío real y los dos viernes en paralelo. |
-| 9 | `feat` · Answer on-demand activity questions in Telegram | Añadir consultas en español con el mismo perfil y buscador. | 2, 8 | Una consulta de zona y fecha devuelve actividades verificables, solicita aclaración cuando hay ambigüedad y distingue entre una búsqueda sin coincidencias y un fallo de las fuentes. El flujo tiene una alternativa cuando Groq no está disponible. Estado: entregado con un intérprete local por reglas y Groq como intérprete alternativo opcional cuando el local pide aclarar la zona o la fecha; si Groq falla, el bot envía la aclaración local. |
+## Siguientes entregas
 
-## Cómo funcionará el bot
+1. Memoria persistente y actualización incremental del catálogo de actividades.
+2. Más fuentes culturales con el mismo contrato verificable.
+3. Alertas operativas sin datos personales.
+4. Exportación estructurada para portabilidad y flujo de limitación/oposición.
+5. Evaluación de calidad continua para interpretación y recomendaciones.
 
-**Telegram Bot API.** El bot es una aplicación Python en ejecución. En el piloto usa `getUpdates` con long polling para recibir mensajes y pulsaciones de los botones de la ayuda, `answerCallbackQuery` para confirmar cada pulsación y `sendMessage` para responder o enviar el resumen al chat privado autorizado; la recepción de preguntas y el programador del resumen corren a la vez. Solo requiere conexiones salientes. El programador activa el envío de los viernes a la hora configurable de Madrid con `WEEKLY_SEND_TIME` (por defecto 09:00). Si el bot arranca un viernes después de esa hora sin envío confirmado, envía en el arranque. [Referencia de Telegram Bot API](https://core.telegram.org/bots/api).
-
-**Fuentes de actividades.** El adaptador municipal consulta la agenda bajo demanda y devuelve fichas normalizadas con procedencia y enlace. Si la agenda está vacía, devuelve cero fichas y cero descartes. Si solo algunas entradas son inválidas, devuelve las fichas válidas y el número de descartes. Un fallo de acceso, una respuesta inválida o el descarte de todas las entradas generan un error técnico. La aplicación conserva el contador de descartes del adaptador y aplica los criterios disponibles de la [política de búsqueda](../config/search_policy.yml). Desde la ampliación de cobertura, la aplicación combina la agenda cultural y la de las bibliotecas municipales: si una fuente falla y otra responde, devuelve las fichas disponibles y cuenta las caídas para que el resumen avise; si fallan todas, es un fallo de fuente. Las fichas repetidas entre fuentes se deduplican por sesión (título, lugar, zona, fecha y hora).
-
-**Estado local.** En el piloto, `config/profiles.yml` puede contener zona de residencia, franja de edad y preferencias, pero el bot conserva el nombre de su titular y, solo en memoria, la zona de residencia y las cercanas para ordenar el resumen y las respuestas del chat, y la franja de edad para filtrarlos. La zona de residencia también acota la búsqueda cuando la pregunta dice «mi zona» o «mi barrio». La zona y la fecha de una pregunta se usan solo en esa consulta. La deduplicación del catálogo se basa en los datos públicos de las actividades. Como excepción acotada, el bot conserva un registro local de envíos confirmados con la fecha del viernes y una huella por ficha, durante 56 días, para no repetir envíos ni fichas. No guarda el nombre, el chat ni el texto: el bot no guarda el chat en el registro, aunque el identificador sigue en el adaptador y en el entorno mientras el proceso vive. Se suprime borrando el fichero, cuya ruta fija `DELIVERY_LOG_PATH`.
-
-### Una pregunta en el chat
-
-1. La persona escribe «¿Hay algo en Valdebebas este jueves?». Telegram entrega el mensaje al bot por long polling. El bot comprueba que viene del chat autorizado, que no supera el ritmo admitido, que es texto y que no es demasiado largo. Si en vez de escribir pulsa un botón de la ayuda, el bot hace las mismas comprobaciones de chat y de ritmo, confirma la pulsación y sigue con la pregunta de ejemplo de ese botón.
-2. El intérprete local reconoce `Valdebebas` en el [mapa de zonas](CONFIGURATION.md#mapa-de-zonas) como barrio de Hortaleza y resuelve «este jueves» con la fecha de `Europe/Madrid`. Si la zona es desconocida o lleva a varios distritos, o la fecha no es concreta o ya ha pasado, pide aclaración sin consultar la agenda. Si la aclaración es de zona o de fecha y Groq está activado, el bot pasa antes la pregunta a Groq, como describe el apartado siguiente. La zona y la fecha valen solo para esa búsqueda.
-3. El buscador consulta las agendas configuradas y normaliza los resultados. El dominio descarta actividades no elegibles (distrito, fecha y franja de edad del perfil), elimina duplicados y ordena las coincidencias por fecha y cercanía.
-4. El bot compone con plantillas una respuesta en español con un título con la fecha y los datos verificados de cada actividad, incluido el enlace. Telegram entrega el mensaje en el mismo chat. Si la pregunta la interpretó Groq, la respuesta termina con una línea fija que lo avisa. En otra entrega, Groq podrá redactar una introducción breve a partir de hechos autorizados, y Python seguirá insertando las fichas y los enlaces.
-
-### Dónde interviene Groq
-
-Groq es el servicio que ejecuta el modelo de texto. La aplicación Python lo llama por HTTPS desde un adaptador en la [capa de infraestructura](ARCHITECTURE.md), con Chat Completions, compatible con la API de OpenAI, mediante `POST https://api.groq.com/openai/v1/chat/completions`. La aplicación maneja la lógica de conversación y la búsqueda, y el modelo tiene un contrato limitado a interpretar la consulta; la redacción opcional de una introducción queda para otra entrega. [Compatibilidad de la API de Groq](https://console.groq.com/docs/openai).
-
-El intérprete local actúa primero. Groq solo entra si está activado y el local pide aclarar la zona o la fecha. Recibe unas instrucciones fijas y la pregunta original, sin datos del perfil, y devuelve JSON con un esquema cerrado en modo estricto con dos campos, `area` y `date_phrase`. Python valida su significado con las mismas reglas de zonas y fechas del intérprete local y calcula el distrito y las fechas; Groq no los fija. El detalle está en las [preguntas en el chat](USAGE.md#preguntas-en-el-chat).
-
-El modelo por defecto es `openai/gpt-oss-20b`, configurable mediante `GROQ_MODEL`. Está disponible en Groq y admite Structured Outputs en modo estricto. Se evalúa con preguntas ficticias en español mediante el script de evaluación del [README](../README.md#comprobaciones). [Ficha del modelo](https://console.groq.com/docs/model/openai/gpt-oss-20b) y [salidas estructuradas](https://console.groq.com/docs/structured-outputs).
-
-El resumen semanal funciona con plantillas. Si Groq falla, el bot envía la aclaración del intérprete local, que pide zona o fecha explícitas. Si en otra entrega falla la redacción opcional, el bot enviará el texto de plantilla con las fichas verificadas.
-
-## Configuración privada y terceros
-
-- `config/profiles.yml` está excluido de Git. La clave del perfil es libre (`pilot` es solo un ejemplo) y `display_name` es el único campo obligatorio; el nombre es el único dato que el bot conserva y los demás campos se validan y se descartan. La autorización del chat se gestiona fuera del perfil y de Git.
-- `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `WEEKLY_SEND_TIME`, `DELIVERY_LOG_PATH` y las variables opcionales de Groq (`GROQ_ENABLED`, `GROQ_API_KEY` y `GROQ_MODEL`) se cargan desde el entorno ([variables de entorno](CONFIGURATION.md#variables-de-entorno)). En desarrollo pueden configurarse en `.env`, que está excluido de Git. El despliegue local con `launchd` carga esas variables desde un fichero de entorno con modo `600` fuera del repositorio, sin copiarlas al plist ni a los argumentos del proceso ([guía de operación](operations.md)).
-- Para interpretar una consulta, Groq recibe solo la pregunta original y nunca la zona de residencia, las zonas cercanas ni la franja de edad. Para redactar, en otra entrega, recibirá solo hechos autorizados de actividades públicas. La selección y verificación de fuentes se hacen en Python.
-- La titular encendió Groq en el piloto el 2026-12-11 por decisión propia, con tres huecos (entrenamiento, metadatos y subencargados) y la decisión sobre Zero Data Retention abiertos. La evaluación con Groq real usa preguntas sintéticas. Las condiciones de Telegram, Groq y el alojamiento se registran según la [política del piloto](dpia.md#piloto-personal) y el [modelo de riesgos](security.md). [Controles de datos de Groq](https://console.groq.com/docs/your-data).
+Cada entrega mantiene separación por familia, minimización de datos, enlaces
+verificables y degradación local cuando un tercero falla.

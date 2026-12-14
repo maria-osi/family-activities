@@ -73,23 +73,21 @@ class TelegramMessageSender:
     def __init__(
         self,
         token: str,
-        chat_id: int,
         *,
         connection_factory: Callable[[], _Connection] = _open_telegram_connection,
         sleep: Callable[[float], None],
     ) -> None:
         if not isinstance(token, str) or not token.strip():
             raise ValueError("Falta el token de Telegram.")
-        if type(chat_id) is not int or chat_id <= 0:
-            raise ValueError("El chat de Telegram debe ser un chat privado.")
-        self._path = f"/bot{token}/sendMessage"
-        self._chat_id = chat_id
+        self._send_path = f"/bot{token}/sendMessage"
+        self._delete_path = f"/bot{token}/deleteMessage"
         self._connection_factory = connection_factory
         self._sleep = sleep
 
-    def send_message(self, message: RichMessage) -> None:
+    def send_message(self, chat_id: int, message: RichMessage) -> None:
+        _require_private_chat(chat_id)
         payload: dict[str, object] = {
-            "chat_id": self._chat_id,
+            "chat_id": chat_id,
             "text": translate_to_telegram_html(message),
             "parse_mode": "HTML",
             "disable_web_page_preview": True,
@@ -101,10 +99,17 @@ class TelegramMessageSender:
                     for button in message.buttons
                 ]
             }
+        self._call(self._send_path, payload)
+
+    def delete_message(self, chat_id: int, message_id: int) -> None:
+        _require_private_chat(chat_id)
+        self._call(self._delete_path, {"chat_id": chat_id, "message_id": message_id})
+
+    def _call(self, path: str, payload: dict[str, object]) -> None:
         body = json.dumps(payload).encode("utf-8")
         for attempt in range(_MAX_ATTEMPTS):
             try:
-                self._post(body)
+                self._post(path, body)
             except _TransientError as error:
                 if attempt == _MAX_ATTEMPTS - 1:
                     raise MessageDeliveryError() from None
@@ -118,13 +123,13 @@ class TelegramMessageSender:
             return _BACKOFF_SECONDS[attempt]
         return min(max(retry_after, 0.0), _MAX_RETRY_AFTER_SECONDS)
 
-    def _post(self, body: bytes) -> None:
+    def _post(self, path: str, body: bytes) -> None:
         try:
             connection = self._connection_factory()
             try:
                 connection.request(
                     "POST",
-                    self._path,
+                    path,
                     body,
                     {"Content-Type": "application/json"},
                 )
@@ -139,12 +144,17 @@ class TelegramMessageSender:
         if status == HTTPStatus.OK:
             if _is_accepted(payload):
                 return
-            raise MessageDeliveryError() from None
+            raise MessageDeliveryError(permanent=True) from None
         if status == HTTPStatus.TOO_MANY_REQUESTS:
             raise _TransientError(_retry_after(payload))
         if status >= HTTPStatus.INTERNAL_SERVER_ERROR:
             raise _TransientError()
-        raise MessageDeliveryError() from None
+        raise MessageDeliveryError(permanent=True) from None
+
+
+def _require_private_chat(chat_id: int) -> None:
+    if type(chat_id) is not int or chat_id <= 0:
+        raise ValueError("El chat de Telegram debe ser un chat privado.")
 
 
 def _decode(payload: bytes) -> object:

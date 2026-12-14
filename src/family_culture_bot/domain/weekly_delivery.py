@@ -2,8 +2,7 @@ from datetime import date, timedelta
 from hashlib import sha256
 
 from .errors import ErrorLabel, ErrorReason, domain_error
-
-DELIVERY_RETENTION_DAYS = 56
+from .retention import DELIVERY_RETENTION_DAYS
 
 _FRIDAY = 4
 _DELIVERY_WINDOW_DAYS = 3
