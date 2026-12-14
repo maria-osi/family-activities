@@ -28,6 +28,17 @@ Fuentes consultadas el 14 de diciembre de 2026:
 
 ## Configuración del servicio
 
+El bot de producción es `@MoranFamilyActivitiesBot`, con el nombre visible
+`Family_activities`. Su token existe solo en la variable secreta
+`TELEGRAM_BOT_TOKEN` de Railway: no se copia en el repositorio, comandos,
+registros ni capturas. Rotar esa variable provoca un nuevo despliegue del
+servicio.
+
+Para verificar la identidad después de una rotación, llama al método `getMe` de
+Telegram desde el entorno de Railway y muestra únicamente `id`, `username` y
+`first_name`. El comando o script debe leer `TELEGRAM_BOT_TOKEN` del entorno sin
+imprimirlo ni interpolarlo en una salida visible.
+
 1. Conecta `maria-osi/family-culture-bot`, rama `main`.
 2. Selecciona la región europea y conserva una sola réplica.
 3. Monta un volumen en `/data`.

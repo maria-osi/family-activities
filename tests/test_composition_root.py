@@ -401,25 +401,48 @@ def test_actions_answer_with_the_family_profile(
     (call,) = calls
     assert (call["chat_id"], call["question"]) == (CHAT_ID, QUESTION)
     assert call["today"] == datetime.now(root._MADRID).date()
-    assert type(call["interpreter_factory"]).__name__ == ("GroqQueryInterpreterFactory")
+    assert type(call["interpreter_factory"]).__name__ == (
+        "ProviderQueryInterpreterFactory"
+    )
     assert recorder.sent[0][1].plain_text.startswith("Cómo preguntar")
 
 
-def test_groq_model_comes_from_the_environment(
+def test_provider_models_come_from_the_environment(
     recorder: Recorder, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    built: list[str] = []
+    built: list[dict[str, object]] = []
 
     class FakeFactory:
-        def __init__(self, model, area_map) -> None:
-            built.append(model)
+        def __init__(self, **kwargs) -> None:
+            built.append(kwargs)
 
-    monkeypatch.setattr(root, "GroqQueryInterpreterFactory", FakeFactory)
+    monkeypatch.setattr(root, "ProviderQueryInterpreterFactory", FakeFactory)
 
-    assert root.main(complete(tmp_path, GROQ_MODEL=" modelo-x ")) == 0
+    assert (
+        root.main(
+            complete(
+                tmp_path,
+                GROQ_MODEL=" groq-x ",
+                OPENAI_MODEL=" openai-x ",
+                CLAUDE_MODEL=" claude-x ",
+                GEMINI_MODEL=" gemini-x ",
+            )
+        )
+        == 0
+    )
     assert root.main(complete(tmp_path)) == 0
 
-    assert built == ["modelo-x", "openai/gpt-oss-20b"]
+    assert built[0] | {"area_map": None} == {
+        "groq_model": "groq-x",
+        "openai_model": "openai-x",
+        "claude_model": "claude-x",
+        "gemini_model": "gemini-x",
+        "area_map": None,
+    }
+    assert built[1]["groq_model"] == "openai/gpt-oss-20b"
+    assert built[1]["openai_model"] == "gpt-4o-mini"
+    assert built[1]["claude_model"] == "claude-3-5-haiku-20241022"
+    assert built[1]["gemini_model"] == "gemini-2.0-flash-001"
 
 
 def blocking_schedule(deliver, **kwargs) -> None:

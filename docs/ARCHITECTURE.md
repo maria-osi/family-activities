@@ -17,7 +17,7 @@ ejecutándose en el entorno virtual del host.
 | --- | --- |
 | `domain/` | Cuentas, franjas de edad, límite de familias, retención, fechas y reglas puras. |
 | `application/` | Casos de uso de alta, consentimientos, clave, privacidad, preguntas, envío y purga; define puertos. |
-| `infrastructure/` | SQLite y migraciones, AES-GCM, Groq, Telegram saliente, YAML y fuentes culturales. |
+| `infrastructure/` | SQLite y migraciones, AES-GCM, adaptadores de Groq, OpenAI, Claude y Gemini, Telegram saliente, YAML y fuentes culturales. |
 | `presentation/` | Long polling, validación de chats privados, comandos, botones y planificador. |
 | `__main__.py` | Lee configuración, construye adaptadores y conecta los casos de uso. |
 
@@ -31,9 +31,15 @@ Telegram entrega solo `message` y `callback_query`. Presentación extrae un
 persisten en una transacción `BEGIN IMMEDIATE`. El último `update_id` avanza
 después de cada actualización para no repetirla tras reinicios.
 
-La clave de Groq se cifra con AES-GCM de 256 bits. Cada cifrado usa un IV
+La clave del proveedor elegido se cifra con AES-GCM de 256 bits. Cada cifrado usa un IV
 aleatorio y el `chat_id` como dato asociado. Solo se descifra durante la llamada
 de interpretación y nunca cruza a otro chat.
+
+La aplicación pide a `ProviderQueryInterpreterFactory` un intérprete con el
+proveedor y la clave de esa familia. La fábrica devuelve el intérprete local si
+no hay configuración completa o despacha a uno de los cuatro adaptadores HTTPS.
+Todos devuelven los mismos campos normalizados de zona y fecha; el dominio los
+valida antes de buscar actividades.
 
 ## Persistencia
 
@@ -44,6 +50,10 @@ La migración `001_initial_schema.sql` crea:
 - `weekly_deliveries` y `delivered_activities`: historial por familia;
 - `blocked_family_data`: datos apartados por supresión o rectificación.
 
+La migración `002_add_llm_provider.sql` añade el proveedor activo, la selección
+pendiente y el consentimiento asociado. Las cuentas con una clave o un
+consentimiento anterior se migran a Groq sin volver a cifrar su secreto.
+
 SQLite usa WAL, claves foráneas, `secure_delete`, timeout de bloqueo y una
 conexión por transacción. Las migraciones se aplican al arrancar. Si el directorio
 de la base no existe o no es escribible, el proceso falla cerrado.
@@ -52,7 +62,9 @@ de la base no existe o no es escribible, el proceso falla cerrado.
 
 - Telegram: entrada y salida de mensajes.
 - Railway: cómputo, volumen y logs técnicos.
-- Groq: solo el texto de una pregunta, con consentimiento y clave de esa familia.
+- Groq, OpenAI, Anthropic o Google: solo el texto de una pregunta, cuando la
+  familia elige ese proveedor, confirma una cuenta comercial con DPA, consiente
+  el envío y aporta su clave.
 - Fuentes culturales: agendas públicas; no reciben datos de las familias.
 
 No hay servidor HTTP, webhook, cron externo ni base gestionada separada.

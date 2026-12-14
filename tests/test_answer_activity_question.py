@@ -1,5 +1,6 @@
 import inspect
 import json
+import logging
 from dataclasses import replace
 from datetime import date, time
 from pathlib import Path
@@ -676,9 +677,12 @@ class CategorisedFailingInterpreter:
         QueryInterpreterError(failure=QueryInterpreterFailure.QUESTION_TOO_LONG),
     ],
 )
-def test_categorised_groq_failure_falls_back_without_notice(
-    error: QueryInterpreterError, capsys: pytest.CaptureFixture[str]
+def test_categorised_provider_failure_falls_back_and_logs_category(
+    error: QueryInterpreterError,
+    caplog: pytest.LogCaptureFixture,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
+    caplog.set_level(logging.WARNING)
     fallback = CategorisedFailingInterpreter(error)
 
     kind, sender, _ = ask_with_fallback(
@@ -692,3 +696,6 @@ def test_categorised_groq_failure_falls_back_without_notice(
     assert AI_INTERPRETATION_NOTICE not in sender.messages[0].plain_text
     captured = capsys.readouterr()
     assert captured.out == captured.err == ""
+    assert [record.getMessage() for record in caplog.records] == [
+        f"event=query_interpreter_failed failure={error.failure.value}"
+    ]

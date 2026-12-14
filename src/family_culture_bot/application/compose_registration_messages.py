@@ -6,6 +6,8 @@ from family_culture_bot.application.registration_buttons import (
     AREA_KEY_PREFIX,
     CONSENT_DATA_KEY,
     CONSENT_GROQ_KEY,
+    CONSENT_LLM_KEY,
+    PROVIDER_KEY_PREFIX,
     REMOVE_KEY_KEY,
     SKIP_KEY_KEY,
 )
@@ -14,6 +16,8 @@ from family_culture_bot.application.rich_message import (
     RichMessage,
     TextSpan,
 )
+from family_culture_bot.domain.age_band import AgeBand
+from family_culture_bot.domain.llm_provider import LlmProvider
 
 
 def _text(text: str) -> RichMessage:
@@ -62,9 +66,49 @@ def compose_groq_consent_request(
     )
 
 
-def compose_key_request(*, replacing: bool, has_key: bool) -> RichMessage:
+def compose_provider_request(*, replacing: bool, has_key: bool) -> RichMessage:
+    skip = "Cancelar" if replacing else "Omitir"
+    provider_order = (
+        LlmProvider.OPENAI,
+        LlmProvider.GEMINI,
+        LlmProvider.CLAUDE,
+        LlmProvider.GROQ,
+    )
+    buttons = tuple(
+        MessageButton(provider.public_name, f"{PROVIDER_KEY_PREFIX}{provider.value}")
+        for provider in provider_order
+    )
+    if replacing and has_key:
+        buttons += (MessageButton("Quitar la clave", REMOVE_KEY_KEY),)
+    buttons += (MessageButton(skip, SKIP_KEY_KEY),)
+    return RichMessage(
+        (
+            TextSpan(
+                "Elige el proveedor de IA para las preguntas que no pueda interpretar en local."
+            ),
+        ),
+        buttons,
+    )
+
+
+def compose_llm_consent_request(
+    notice: PrivacyNotice, provider: LlmProvider, *, can_cancel: bool
+) -> RichMessage:
+    buttons = (
+        MessageButton(
+            f"Confirmo cuenta comercial y DPA de {provider.public_name}",
+            CONSENT_LLM_KEY,
+        ),
+        MessageButton("Cancelar" if can_cancel else "Volver", SKIP_KEY_KEY),
+    )
+    return RichMessage((TextSpan(notice.for_provider(provider)),), buttons)
+
+
+def compose_key_request(
+    *, replacing: bool, has_key: bool, provider: LlmProvider = LlmProvider.GROQ
+) -> RichMessage:
     text = (
-        "Envía tu clave de Groq en un solo mensaje, sin espacios. "
+        f"Envía tu clave de {provider.public_name} en un solo mensaje, sin espacios. "
         "Borraré el mensaje en cuanto la guarde."
     )
     if not replacing:
@@ -82,20 +126,11 @@ def compose_key_invalid() -> RichMessage:
     )
 
 
-def compose_key_saved(*, message_deleted: bool) -> RichMessage:
-    text = "He guardado tu clave cifrada."
-    if not message_deleted:
-        text += (
-            " No he podido borrar tu mensaje: bórralo tú a mano para que la clave "
-            "no quede en el chat."
-        )
-    return _text(text)
-
-
-def compose_key_removed() -> RichMessage:
+def compose_key_removed(provider: LlmProvider | None = None) -> RichMessage:
+    name = "el proveedor" if provider is None else provider.public_name
     return _text(
-        "He quitado tu clave y el consentimiento de Groq. Las preguntas se "
-        "interpretan solo en local. Te recomiendo revocar la clave en Groq."
+        "He quitado tu clave, el proveedor y su consentimiento. Las preguntas se "
+        f"interpretan solo en local. Te recomiendo revocar la clave en {name}."
     )
 
 
@@ -103,11 +138,33 @@ def compose_key_unchanged() -> RichMessage:
     return _text("No he cambiado tu clave.")
 
 
-def compose_registration_finished() -> RichMessage:
-    return _text(
-        "Alta completada. Cada viernes te enviaré un resumen y puedes preguntarme "
-        "por actividades. Escribe /privacidad para ver tus datos."
+def compose_registration_finished(
+    *,
+    home_area: str | None,
+    child_ages: tuple[AgeBand, ...],
+    provider: LlmProvider | None,
+    has_llm_key: bool,
+    message_deleted: bool | None = None,
+) -> RichMessage:
+    provider_name = provider.public_name if provider is not None else "modo local"
+    key_state = "guardada y cifrada" if has_llm_key else "no configurada"
+    text = (
+        "Configuración lista.\n"
+        f"• Zona: {home_area or 'sin indicar'}\n"
+        f"• Edad: {_format_age_bands(child_ages) or 'sin indicar'}\n"
+        f"• IA: {provider_name}\n"
+        f"• Clave: {key_state}\n\n"
+        "Recibirás automáticamente un resumen cada viernes, desde la hora "
+        "configurada. También puedes preguntar, por ejemplo: «¿Qué hay este fin "
+        "de semana?», «¿Hay algo gratis mañana en Retiro?» o «¿Qué hay para 4 "
+        "años en mi zona?»."
     )
+    if message_deleted is False:
+        text += (
+            " No he podido borrar el mensaje con la clave: bórralo tú a mano para "
+            "que no quede en el chat."
+        )
+    return _text(text)
 
 
 def compose_profile_updated() -> RichMessage:
@@ -118,11 +175,15 @@ def compose_family_cap_reached() -> RichMessage:
     return _text("El bot está completo ahora mismo y no admite más familias.")
 
 
-def compose_data_erased() -> RichMessage:
+def compose_data_erased(provider: LlmProvider | None) -> RichMessage:
+    revocation = (
+        "Si usaste una clave de un proveedor de IA, revócala también allí."
+        if provider is None
+        else f"Te recomiendo revocar también la clave en {provider.public_name}."
+    )
     return _text(
-        "He retirado tu consentimiento y suprimido tus datos. Si usaste una clave "
-        "de Groq, te recomiendo revocarla en Groq. Si me escribes de nuevo, "
-        "empezará un alta nueva."
+        "He retirado tu consentimiento y suprimido tus datos. "
+        f"{revocation} Si me escribes de nuevo, empezará un alta nueva."
     )
 
 
@@ -130,9 +191,10 @@ def compose_no_data() -> RichMessage:
     return _text("No guardo datos de este chat.")
 
 
-def compose_key_problem_notice() -> RichMessage:
+def compose_key_problem_notice(provider: LlmProvider | None = None) -> RichMessage:
+    name = "tu proveedor de IA" if provider is None else provider.public_name
     return _text(
-        "No he podido usar tu clave de Groq y he respondido en local. "
+        f"No he podido usar la clave de {name} y he respondido en local. "
         "Envíala de nuevo con /clave."
     )
 
@@ -141,6 +203,12 @@ def _format_consent(version: str | None, given_at: datetime | None) -> str:
     if version is None or given_at is None:
         return "no dado"
     return f"{given_at.date().isoformat()}, versión {version}"
+
+
+def _format_age_bands(child_ages: tuple[AgeBand, ...]) -> str:
+    return ", ".join(
+        str(low) if low == high else f"{low}-{high}" for low, high in child_ages
+    )
 
 
 def compose_family_data(
@@ -153,21 +221,21 @@ def compose_family_data(
     registered_on: str,
     consents: FamilyConsents,
     delivery_count: int,
+    llm_provider: LlmProvider | None = None,
 ) -> RichMessage:
-    ages = ", ".join(
-        str(low) if low == high else f"{low}-{high}" for low, high in child_ages
-    )
+    ages = _format_age_bands(child_ages)
     lines = (
         "Datos que guardo de este chat:",
         f"• Zona: {home_area or 'sin indicar'}",
         f"• Franja de edad: {ages or 'sin indicar'}",
-        f"• Clave de Groq: {'hay clave' if has_llm_key else 'no hay clave'}",
+        f"• Proveedor de IA: {llm_provider.public_name if llm_provider else 'ninguno'}",
+        f"• Clave del proveedor: {'hay clave' if has_llm_key else 'no hay clave'}",
         f"• Estado: {state}",
         f"• Fecha de alta: {registered_on}",
         "• Consentimiento de datos: "
         + _format_consent(consents.data_version, consents.data_given_at),
-        "• Consentimiento de Groq: "
-        + _format_consent(consents.groq_version, consents.groq_given_at),
+        "• Consentimiento del proveedor: "
+        + _format_consent(consents.llm_version, consents.llm_given_at),
         f"• Viernes con envío registrado: {delivery_count}",
     )
     return RichMessage(

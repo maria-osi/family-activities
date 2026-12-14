@@ -5,8 +5,8 @@ Reglamento (UE) 2024/1689, CELEX 32024R1689. Fecha: 2026-12-04.
 
 ## Sistema evaluado
 
-- **Descripción:** el bot de Telegram busca, filtra y ordena actividades culturales infantiles. El resumen semanal y las respuestas del chat se componen con plantillas. El chat interpreta las preguntas primero con reglas locales fijas, sin sistema de IA. Con Groq activado, un modelo alojado en Groq interpreta las preguntas en las que el intérprete local pide aclarar la zona o la fecha. La clasificación evalúa ese uso y la redacción opcional de explicaciones breves a partir de resultados normalizados, prevista para otra entrega.
-- **Rol de la persona responsable:** proveedora y responsable del despliegue del bot integrado. Groq proporciona el modelo de terceros.
+- **Descripción:** el bot de Telegram busca, filtra y ordena actividades culturales infantiles. El resumen semanal y las respuestas del chat se componen con plantillas. El chat interpreta las preguntas primero con reglas locales fijas, sin sistema de IA. Si la familia configura Groq, OpenAI, Claude o Gemini, el modelo elegido interpreta las preguntas en las que el intérprete local pide aclarar la zona o la fecha. La clasificación evalúa ese uso y la redacción opcional de explicaciones breves a partir de resultados normalizados, prevista para otra entrega.
+- **Rol de la persona responsable:** proveedora y responsable del despliegue del bot integrado. Groq, OpenAI, Anthropic o Google proporciona el modelo de terceros que elige cada familia.
 
 Fuente: docs/USAGE.md; docs/CONFIGURATION.md; docs/ROADMAP.md; config/search_policy.yml; entrevista
 
@@ -26,7 +26,7 @@ Fuente: entrevista
 | 2 | Producto del anexo I | No es un producto regulado ni un componente de seguridad sujeto a evaluación de conformidad de terceros. | art. 6.1, anexo I |
 | 3 | Ámbito del anexo III | No decide sobre educación, empleo, servicios esenciales, justicia, migración, infraestructuras críticas, biometría ni cumplimiento del Derecho. | art. 6.2, anexo III |
 | 4 | Excepciones | No aplica porque el sistema no entra en un caso del anexo III. | arts. 6.3 y 6.4 |
-| 5 | Transparencia | Con Groq activado, el chat interpreta algunas preguntas de las familias mediante IA. La redacción prevista podrá generar explicaciones sintéticas en texto. | arts. 50.1 y 50.2 |
+| 5 | Transparencia | Con un proveedor de IA configurado, el chat interpreta algunas preguntas de las familias mediante IA. La redacción prevista podrá generar explicaciones sintéticas en texto. | arts. 50.1 y 50.2 |
 
 Fuente: docs/USAGE.md; docs/CONFIGURATION.md; docs/ROADMAP.md; docs/CONSTITUTION.md, secciones «Objetivo» y «Alcance»; entrevista
 
@@ -39,9 +39,9 @@ Fuente: docs/USAGE.md; docs/CONFIGURATION.md; docs/ROADMAP.md; docs/CONSTITUTION
 
 Fuente: Reglamento (UE) 2024/1689, arts. 50.1, 50.2, 50.5 y 50.6
 
-En la interpretación, cada respuesta construida a partir de los campos de Groq (fichas, sin coincidencias, agenda vacía, fallo de la agenda o petición de aclaración) termina con una línea fija, separada del contenido, que avisa de que la pregunta se interpretó con un modelo de IA. Las respuestas que no usan Groq no la llevan. La interpretación no lleva marcado legible por máquina. Con datos reales, Groq se activa solo tras las comprobaciones de la [DPIA](dpia.md#groq-en-las-preguntas-del-chat).
+En la interpretación, cada respuesta construida a partir de los campos normalizados del proveedor (fichas, sin coincidencias, agenda vacía, fallo de la agenda o petición de aclaración) termina con una línea fija, separada del contenido, que avisa de que la pregunta se interpretó con un modelo de IA. Las respuestas que usan solo reglas locales no la llevan. La interpretación no lleva marcado legible por máquina. El alta informa del proveedor elegido antes del consentimiento y de la clave; la activación exige las comprobaciones de la [DPIA](dpia.md#railway-proveedores-de-ia-y-transferencias-internacionales).
 
-> **Hueco:** antes de activar la redacción con Groq queda por definir cómo se informará del uso de IA en la primera interacción y por resolver si las explicaciones generadas requieren marcado legible por máquina.
+> **Hueco:** antes de activar la redacción generativa prevista queda por resolver si las explicaciones generadas requieren marcado legible por máquina.
 
 ## Siguiente revisión
 

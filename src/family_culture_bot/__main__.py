@@ -12,7 +12,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from family_culture_bot.application.accept_data_consent import accept_data_consent
-from family_culture_bot.application.accept_groq_consent import accept_groq_consent
+from family_culture_bot.application.accept_llm_consent import accept_llm_consent
 from family_culture_bot.application.answer_family_question import (
     answer_family_question,
 )
@@ -20,6 +20,7 @@ from family_culture_bot.application.block_family_data import block_family_data
 from family_culture_bot.application.check_message_rate import check_message_rate
 from family_culture_bot.application.choose_child_ages import choose_child_ages
 from family_culture_bot.application.choose_home_area import choose_home_area
+from family_culture_bot.application.choose_llm_provider import choose_llm_provider
 from family_culture_bot.application.combine_activity_sources import (
     CombinedActivitySource,
 )
@@ -49,15 +50,24 @@ from family_culture_bot.application.start_family_registration import (
     start_family_registration,
 )
 from family_culture_bot.domain.errors import DomainError
+from family_culture_bot.infrastructure.anthropic.claude_query_interpreter import (
+    DEFAULT_CLAUDE_MODEL,
+)
 from family_culture_bot.infrastructure.crypto.aes_gcm_llm_key_cipher import (
     AesGcmLlmKeyCipher,
     MasterKeyError,
 )
+from family_culture_bot.infrastructure.gemini.gemini_query_interpreter import (
+    DEFAULT_GEMINI_MODEL,
+)
 from family_culture_bot.infrastructure.groq.groq_query_interpreter import (
     DEFAULT_GROQ_MODEL,
 )
-from family_culture_bot.infrastructure.groq.groq_query_interpreter_factory import (
-    GroqQueryInterpreterFactory,
+from family_culture_bot.infrastructure.llm.provider_query_interpreter_factory import (
+    ProviderQueryInterpreterFactory,
+)
+from family_culture_bot.infrastructure.openai.openai_query_interpreter import (
+    DEFAULT_OPENAI_MODEL,
 )
 from family_culture_bot.infrastructure.profiles.yaml_area_map_reader import (
     YamlAreaMapReader,
@@ -101,6 +111,9 @@ _DATABASE_PATH = "DATABASE_PATH"
 _MAX_USERS = "MAX_USERS"
 _SEND_TIME = "WEEKLY_SEND_TIME"
 _GROQ_MODEL = "GROQ_MODEL"
+_OPENAI_MODEL = "OPENAI_MODEL"
+_CLAUDE_MODEL = "CLAUDE_MODEL"
+_GEMINI_MODEL = "GEMINI_MODEL"
 _REQUIRED = (_TOKEN, _MASTER_KEY, _CONTROLLER_CONTACT, _DATABASE_PATH)
 _DEFAULT_SEND_TIME = "09:00"
 _DEFAULT_MAX_USERS = 4
@@ -182,8 +195,12 @@ def main(environ: Mapping[str, str] | None = None) -> int:
     log = SqliteDeliveryLog(database)
     source = CombinedActivitySource((MadridActivitySource(), madrid_libraries_source()))
     sender = TelegramMessageSender(token, sleep=time.sleep)
-    interpreter_factory = GroqQueryInterpreterFactory(
-        _read_variable(environ, _GROQ_MODEL) or DEFAULT_GROQ_MODEL, area_map
+    interpreter_factory = ProviderQueryInterpreterFactory(
+        groq_model=_read_variable(environ, _GROQ_MODEL) or DEFAULT_GROQ_MODEL,
+        openai_model=_read_variable(environ, _OPENAI_MODEL) or DEFAULT_OPENAI_MODEL,
+        claude_model=_read_variable(environ, _CLAUDE_MODEL) or DEFAULT_CLAUDE_MODEL,
+        gemini_model=_read_variable(environ, _GEMINI_MODEL) or DEFAULT_GEMINI_MODEL,
+        area_map=area_map,
     )
 
     failures: list[BaseException] = []
@@ -223,8 +240,11 @@ def main(environ: Mapping[str, str] | None = None) -> int:
         accept_data_consent=lambda chat_id: accept_data_consent(
             chat_id, at=now(), **step_context
         ),
-        accept_groq_consent=lambda chat_id: accept_groq_consent(
+        accept_groq_consent=lambda chat_id: accept_llm_consent(
             chat_id, at=now(), **step_context
+        ),
+        choose_provider=lambda chat_id, provider: choose_llm_provider(
+            chat_id, provider, **step_context
         ),
         choose_area=lambda chat_id, area: choose_home_area(
             chat_id, area, **step_context

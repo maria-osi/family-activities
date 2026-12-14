@@ -2,7 +2,8 @@
 
 Bot de Telegram para que varias familias descubran actividades culturales
 infantiles. Cada chat privado completa su alta, mantiene su propio perfil y
-puede aportar una clave de Groq cifrada para interpretar preguntas difíciles.
+puede elegir Groq, OpenAI, Claude o Gemini y aportar una clave cifrada para
+interpretar preguntas difíciles. También puede usar solo la interpretación local.
 
 El servicio se ejecuta en Railway con una sola réplica, long polling y SQLite
 en un volumen persistente. No necesita un Mac encendido ni un servidor HTTP.
@@ -39,22 +40,27 @@ generarse sin imprimir otros secretos con:
 python -c 'import base64, os; print(base64.b64encode(os.urandom(32)).decode())'
 ```
 
-Las variables opcionales son `MAX_USERS` (4), `WEEKLY_SEND_TIME` (`09:00`) y
-`GROQ_MODEL` (`openai/gpt-oss-20b`). La referencia completa está en
+Las variables opcionales son `MAX_USERS` (4), `WEEKLY_SEND_TIME` (`09:00`),
+`GROQ_MODEL` (`openai/gpt-oss-20b`), `OPENAI_MODEL` (`gpt-4o-mini`),
+`CLAUDE_MODEL` (`claude-3-5-haiku-20241022`) y `GEMINI_MODEL`
+(`gemini-2.0-flash-001`). La referencia completa está en
 [`docs/CONFIGURATION.md`](docs/CONFIGURATION.md).
 
 ## Uso
 
 El primer mensaje de un chat privado inicia el alta. La persona adulta acepta
 la información básica de privacidad, elige distrito, indica la franja de edad
-y decide si quiere añadir su propia clave de Groq. Después puede preguntar en
-lenguaje natural y recibe el resumen semanal cada viernes.
+y decide con botones si quiere usar OpenAI, Gemini, Claude, Groq u omitir la IA
+y quedarse con la interpretación local. Para usar un proveedor confirma que su
+cuenta comercial tiene un DPA vigente y añade su propia clave. Al terminar ve un
+resumen sin secretos de su zona, edades, proveedor y estado de clave. Después
+puede preguntar en lenguaje natural y recibe el resumen semanal cada viernes.
 
 Comandos principales:
 
 - `/privacidad`: muestra la información completa y los datos guardados.
 - `/perfil`: sustituye distrito y franja de edad.
-- `/clave`: cambia o elimina la clave de Groq.
+- `/clave`: cambia o elimina el proveedor y la clave de IA.
 - `/borrar`: retira los consentimientos y suprime los datos de uso.
 
 Consulta [`docs/USAGE.md`](docs/USAGE.md) para el flujo completo.

@@ -8,8 +8,13 @@ no se alcanzó `MAX_USERS`:
 1. muestra la información básica de privacidad y pide una aceptación expresa;
 2. ofrece los distritos configurados como botones;
 3. pide una edad o rango, con varias franjas separadas por comas;
-4. explica el uso opcional de Groq y pide un consentimiento separado;
-5. guarda la clave que envíe la persona, o permite omitirla.
+4. muestra directamente los botones OpenAI, Gemini, Claude, Groq y Omitir;
+5. para un proveedor, exige confirmar una cuenta comercial con DPA y mecanismo
+   de transferencia aplicable, y pide un consentimiento separado;
+6. cifra la clave que envíe la persona, o permite omitirla y usar solo el modo local;
+7. muestra un único resumen final con zona, edad, proveedor o modo local y estado
+   de la clave, sin revelar su valor, junto con la frecuencia semanal y ejemplos
+   breves de preguntas.
 
 El mensaje con la clave se borra después de cifrarla. Si Telegram no puede
 borrarlo, el bot pide que se elimine manualmente. Un chat rechazado por el tope
@@ -19,25 +24,30 @@ recibe un aviso y no deja datos.
 
 Una familia activa puede escribir preguntas de hasta 300 caracteres o pulsar
 los ejemplos de ayuda. El intérprete local resuelve zona y fecha. Solo cuando
-necesita ayuda y la familia tiene clave y consentimiento, Groq recibe el texto
-de la pregunta con esa clave; no recibe el perfil, la edad ni el `chat_id`.
+necesita ayuda y la familia tiene proveedor, clave y consentimiento coherentes,
+el adaptador elegido recibe el texto de la pregunta con esa clave; no recibe el
+perfil, la edad ni el `chat_id`.
 
-Si falta la clave, Groq la rechaza o no puede descifrarse, se usa el intérprete
-local. El bot no guarda el texto de las preguntas. El límite es común para
+Si la configuración está incompleta, la clave no puede descifrarse o el proveedor
+rechaza o no puede procesar la petición, se usa el intérprete local y el bot
+recomienda revisar `/clave` cuando corresponde. El bot no guarda el texto de las
+preguntas. El límite es común para
 mensajes y botones: cinco acciones por minuto y chat; avisa una vez y descarta
 el exceso.
 
 ## Comandos
 
 - `/privacidad`: texto completo, perfil, estado, fechas y versiones de
-  consentimiento, presencia de clave y número de viernes registrados. Nunca
-  muestra la clave.
+  consentimiento, proveedor, presencia de clave y número de viernes registrados.
+  Nunca muestra la clave.
 - `/perfil`: vuelve a pedir distrito y franja; los valores anteriores quedan
   bloqueados y fuera de uso.
-- `/clave`: cambia o elimina la clave. La anterior y su consentimiento quedan
-  bloqueados.
+- `/clave`: cambia o elimina el proveedor y la clave. Cancelar conserva la
+  configuración activa. Al confirmar el cambio, la clave anterior se destruye;
+  solo quedan bloqueados su huella irreversible, el proveedor y la evidencia
+  del consentimiento durante tres años.
 - `/borrar`: retira consentimientos, bloquea perfil, clave y envíos, elimina la
-  cuenta activa y recomienda revocar la clave en Groq.
+  cuenta activa y recomienda revocar la clave en el proveedor elegido.
 
 Durante un alta incompleta, cualquier otra entrada repite el paso pendiente.
 

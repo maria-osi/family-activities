@@ -1,8 +1,8 @@
 # Información de protección de datos que el bot muestra en el alta, en
-# /privacidad y antes de pedir la clave de Groq. `version` se guarda con cada
+# /privacidad y antes de pedir la clave del proveedor. `version` se guarda con cada
 # consentimiento: súbela cuando cambie el sentido de un texto.
 # `{controller_contact}` se sustituye por la variable CONTROLLER_CONTACT.
-version: "2026-12-14"
+version: "2026-12-14-multi-provider"
 
 basic: |-
   Antes de empezar, esto es lo básico sobre tus datos.
@@ -25,19 +25,19 @@ full: |-
   Datos y plazos:
   • Identificador del chat: entregar respuestas y resúmenes. Hasta /borrar.
   • Distrito y franja de edad del menor: seleccionar y ordenar actividades. Hasta /borrar o /perfil.
-  • Clave de Groq, cifrada y solo si la das: interpretar tus preguntas. Hasta /clave o /borrar.
+  • Proveedor de IA y su clave, cifrada y solo si la das: interpretar tus preguntas. Hasta /clave o /borrar. Al cambiar o quitar el proveedor, la clave anterior se destruye y solo se bloquean durante 3 años el proveedor, la evidencia del consentimiento y una huella irreversible de la clave.
   • Estado y fecha de alta: llevar el alta y aplicar el tope de familias. Hasta /borrar; un alta sin terminar se borra a los 7 días.
   • Consentimientos con su fecha y versión: demostrar que los diste. Hasta /borrar.
   • Viernes enviados y huellas de las fichas: no repetirte actividades. 56 días.
   • Datos bloqueados: lo que corriges o suprimes se reserva, sin uso, a disposición de jueces, tribunales, Ministerio Fiscal y autoridades de protección de datos durante 3 años desde el bloqueo; después se destruye.
   No guardo el texto de tus preguntas, ni nombres, ni apellidos, ni fechas de nacimiento.
 
-  Base: tu consentimiento como persona adulta con la patria potestad o la tutela del menor. El envío de tus preguntas a Groq es otra finalidad, con su propio consentimiento.
+  Base: tu consentimiento como persona adulta con la patria potestad o la tutela del menor. El envío de tus preguntas al proveedor elegido es otra finalidad, con su propio consentimiento.
 
   Destinatarios:
   • Railway aloja el servicio y el volumen de datos, en la región de la UE, como encargado del tratamiento. Es una empresa de EE. UU.; figura activa en el Marco de Privacidad de Datos UE-EE. UU. y su anexo de tratamiento incorpora cláusulas contractuales tipo como alternativa. En el plan actual conserva los registros técnicos durante 7 días.
   • Telegram entrega los mensajes como responsable independiente de su servicio de mensajería.
-  • Groq recibe el texto de tu pregunta solo si das tu clave, bajo tu propio contrato con Groq.
+  • Groq, OpenAI, Anthropic o Google recibe el texto de tu pregunta solo si eliges ese proveedor y das una clave de una cuenta comercial con un acuerdo de tratamiento de datos vigente. La transferencia internacional se rige por el mecanismo aplicable a tu contrato con ese proveedor.
 
   Derechos: acceso con /privacidad, rectificación con /perfil y /clave, supresión con /borrar. Para limitación, oposición, portabilidad o una reclamación, escribe a {controller_contact}. También puedes reclamar ante la Agencia Española de Protección de Datos.
 
@@ -47,4 +47,26 @@ groq: |-
   Si das tu clave de Groq, las preguntas que el bot no entiende en local se envían a Groq con tu clave y bajo tu propio contrato con Groq. Groq recibe solo el texto de la pregunta, nunca tu zona, la edad del menor ni tu chat.
   El bot guarda la clave cifrada y borra el mensaje donde la envías. Puedes quitarla cuando quieras con /clave. Te recomiendo revocarla en Groq si dejas de usar el bot.
 
-  Si aceptas, el bot te pedirá la clave. Si no, puedes omitirlo: el bot seguirá funcionando en local.
+  Solo se admiten claves de cuentas comerciales con un acuerdo de tratamiento de datos vigente y un mecanismo válido para transferencias internacionales. Al confirmar declaras que se cumplen esas condiciones.
+  Si aceptas, el bot te pedirá la clave. Si no, puedes volver y usar solo la interpretación local.
+
+openai: |-
+  Clave de OpenAI (opcional)
+
+  Si das tu clave de OpenAI, las preguntas que el bot no entiende en local se envían a OpenAI bajo tu propio contrato. OpenAI recibe solo el texto de la pregunta, nunca tu zona, la edad del menor ni tu chat.
+  Solo se admiten claves de cuentas comerciales con un acuerdo de tratamiento de datos vigente y un mecanismo válido para transferencias internacionales. Al confirmar declaras que se cumplen esas condiciones.
+  El bot guarda la clave cifrada y borra el mensaje donde la envías. Puedes quitarla con /clave y debes revocarla en OpenAI si dejas de usarla.
+
+claude: |-
+  Clave de Anthropic para Claude (opcional)
+
+  Si das tu clave de Anthropic, las preguntas que el bot no entiende en local se envían a Claude bajo tu propio contrato. Anthropic recibe solo el texto de la pregunta, nunca tu zona, la edad del menor ni tu chat.
+  Solo se admiten claves de cuentas comerciales con un acuerdo de tratamiento de datos vigente y un mecanismo válido para transferencias internacionales. Al confirmar declaras que se cumplen esas condiciones.
+  El bot guarda la clave cifrada y borra el mensaje donde la envías. Puedes quitarla con /clave y debes revocarla en Anthropic si dejas de usarla.
+
+gemini: |-
+  Clave de Google para Gemini (opcional)
+
+  Si das tu clave de Google Cloud con facturación activa, las preguntas que el bot no entiende en local se envían a Gemini bajo tu propio contrato. Google recibe solo el texto de la pregunta, nunca tu zona, la edad del menor ni tu chat.
+  Solo se admiten claves de cuentas comerciales con un acuerdo de tratamiento de datos vigente y un mecanismo válido para transferencias internacionales. Al confirmar declaras que se cumplen esas condiciones.
+  El bot guarda la clave cifrada y borra el mensaje donde la envías. Puedes quitarla con /clave y debes revocarla en Google Cloud si dejas de usarla.

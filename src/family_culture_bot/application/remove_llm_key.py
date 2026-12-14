@@ -23,7 +23,7 @@ def remove_llm_key(
     sender: MessageSender,
     today: date,
 ) -> None:
-    """Quita la clave y retira el consentimiento de Groq; la anterior se bloquea."""
+    """Quita la clave y retira el consentimiento del proveedor de IA."""
     account = accounts.find_family_account(chat_id)
     if account is None:
         return
@@ -34,5 +34,6 @@ def remove_llm_key(
             account, accounts=accounts, notice=notice, area_map=area_map, sender=sender
         )
         return
+    previous_provider = account.llm_provider
     accounts.remove_llm_key(updated, today)
-    sender.send_message(chat_id, compose_key_removed())
+    sender.send_message(chat_id, compose_key_removed(previous_provider))

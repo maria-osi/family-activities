@@ -165,6 +165,7 @@ class Harness:
             send_guide=self.action("send_guide"),
             find_last_update_id=lambda: self.last_update_id,
             save_last_update_id=self.saved.append,
+            choose_provider=self.action("choose_provider"),
         )
 
     def run(self) -> None:
@@ -545,6 +546,7 @@ def test_callback_buttons_route_to_their_use_case_and_are_acknowledged() -> None
             callback(4, "remove_key"),
             callback(5, "area:Centro"),
             callback(6, "weekend_home"),
+            callback(7, "provider:openai"),
         )
     )
 
@@ -557,9 +559,29 @@ def test_callback_buttons_route_to_their_use_case_and_are_acknowledged() -> None
         ("remove_key", CHAT),
         ("choose_area", CHAT, "Centro"),
         ("answer_question", CHAT, "Este finde en mi zona"),
+        ("choose_provider", CHAT, "openai"),
     ]
     assert harness.telegram.acks[0] == {"callback_query_id": "cb-1"}
-    assert len(harness.telegram.acks) == 6
+    assert len(harness.telegram.acks) == 7
+
+
+def test_all_provider_buttons_route_in_the_displayed_order() -> None:
+    providers = ("openai", "gemini", "claude", "groq")
+    harness = Harness(
+        ok(
+            *(
+                callback(index, f"provider:{provider}")
+                for index, provider in enumerate(providers, 1)
+            )
+        )
+    )
+
+    harness.run()
+
+    assert harness.effects == [
+        ("choose_provider", CHAT, provider) for provider in providers
+    ]
+    assert len(harness.telegram.acks) == 4
 
 
 def test_example_button_outside_the_active_step_repeats_the_pending_step() -> None:

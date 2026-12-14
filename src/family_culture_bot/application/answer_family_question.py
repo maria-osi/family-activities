@@ -32,7 +32,7 @@ _LOGGER = logging.getLogger(__name__)
 
 
 class _KeyWatchingInterpreter:
-    """Anota si Groq rechazó la clave de la familia, sin cambiar su resultado."""
+    """Anota si el proveedor rechazó la clave, sin cambiar su resultado."""
 
     def __init__(self, inner: QueryInterpreter) -> None:
         self._inner = inner
@@ -63,22 +63,26 @@ def answer_family_question(
     profile_defaults: ProfileDefaults,
     today: date,
 ) -> ChatAnswerKind | None:
-    """Responde con el perfil de la familia y, si tiene clave, con su Groq."""
+    """Responde con el perfil y usa IA solo con proveedor y clave coherentes."""
     account = accounts.find_family_account(chat_id)
     if account is None:
         return None
     fallback: _KeyWatchingInterpreter | None = None
-    key_unreadable = False
-    sealed_key = accounts.find_sealed_llm_key(chat_id) if account.has_llm_key else None
-    if sealed_key is not None:
+    sealed_key = accounts.find_sealed_llm_key(chat_id)
+    provider_configured = account.llm_provider is not None
+    key_configured = sealed_key is not None
+    key_problem = provider_configured != key_configured
+    if provider_configured and sealed_key is not None:
         try:
             llm_key = cipher.open_llm_key(chat_id, sealed_key)
         except LlmKeyUnreadableError:
-            key_unreadable = True
+            key_problem = True
             _LOGGER.warning("event=llm_key_unreadable")
         else:
             fallback = _KeyWatchingInterpreter(
-                interpreter_factory.create_query_interpreter(llm_key)
+                interpreter_factory.create_query_interpreter(
+                    account.llm_provider, llm_key
+                )
             )
             del llm_key
     kind = answer_activity_question(
@@ -91,6 +95,6 @@ def answer_family_question(
         profile=find_family_search_profile(account, profile_defaults),
         today=today,
     )
-    if key_unreadable or (fallback is not None and fallback.key_rejected):
-        sender.send_message(chat_id, compose_key_problem_notice())
+    if key_problem or (fallback is not None and fallback.key_rejected):
+        sender.send_message(chat_id, compose_key_problem_notice(account.llm_provider))
     return kind

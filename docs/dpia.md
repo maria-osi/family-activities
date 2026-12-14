@@ -18,21 +18,23 @@ por asesoría jurídica. Revisión técnica: 14 de diciembre de 2026.
 | --- | --- | --- |
 | `chat_id` | Entregar respuestas y resúmenes; separar familias | Hasta `/borrar` |
 | Distrito y franja de edad | Filtrar y ordenar actividades | Hasta `/perfil` o `/borrar` |
-| Clave de Groq cifrada | Interpretar preguntas con la clave de la familia | Hasta `/clave` o `/borrar` |
+| Proveedor y clave cifrada | Interpretar preguntas con la cuenta de Groq, OpenAI, Anthropic o Google de la familia | Hasta `/clave` o `/borrar`; el secreto sustituido se destruye |
 | Estado y fecha de alta | Completar el alta y aplicar el tope | Hasta `/borrar`; 7 días si queda incompleta |
 | Consentimientos, versión y fecha | Demostrar cada consentimiento | Hasta `/borrar`, después bloqueado |
 | Viernes y huellas enviadas | Evitar duplicados | 56 días |
-| Datos bloqueados | Atender responsabilidades legales sin uso ordinario | 3 años, pendiente de validación jurídica |
+| Datos bloqueados | Atender responsabilidades legales sin uso ordinario | 3 años; al sustituir una clave solo quedan proveedor, evidencia del consentimiento y huella irreversible |
 
 No se guardan nombres, apellidos, fechas de nacimiento ni texto de preguntas.
 
 ## Base y consentimiento
 
 La base declarada es el consentimiento de la persona adulta para el perfil y la
-franja de edad del menor a su cargo. El envío del texto de una pregunta a Groq
-tiene un consentimiento separado. Ambos requieren una acción afirmativa y se
-guardan con versión y fecha. `/borrar` retira ambos; `/clave` permite retirar el
-de Groq sin impedir el uso local.
+franja de edad del menor a su cargo. El envío del texto de una pregunta al
+proveedor elegido tiene un consentimiento separado y exige una cuenta comercial
+con DPA vigente y un mecanismo de transferencia aplicable. Ambos requieren una
+acción afirmativa y se guardan con versión y fecha; el segundo también registra
+el proveedor. `/borrar` retira ambos; `/clave` permite retirar o sustituir el de
+IA sin impedir el uso local.
 
 La comprobación razonable de que quien acepta tiene la patria potestad o tutela
 se limita a su declaración en el texto del alta. La suficiencia de esta medida
@@ -45,11 +47,12 @@ LOPDGDD 7).
   datos que el proceso guarda o usa en su infraestructura.
 - **Telegram:** responsable independiente de la mensajería; entrega mensajes y
   recibe respuestas.
-- **Groq:** destinatario bajo el contrato y la clave de cada familia; recibe
-  solo el texto de una pregunta ambigua.
+- **Groq, OpenAI, Anthropic o Google:** el proveedor que elija la familia actúa
+  bajo su cuenta comercial, DPA y clave; recibe solo el texto de una pregunta
+  ambigua. El bot no admite una clave si la persona no confirma esas condiciones.
 - **Fuentes culturales:** no reciben datos personales.
 
-## Railway y transferencias internacionales
+## Railway, proveedores de IA y transferencias internacionales
 
 Comprobación de fuentes oficiales realizada el 14 de diciembre de 2026:
 
@@ -75,12 +78,19 @@ la titular haya formalizado correctamente el DPA. Antes de ampliar el piloto,
 la titular debe conservar evidencia de aceptación, revisar la lista de
 subencargados y confirmar la base aplicable a cada transferencia.
 
+Cada familia que activa IA debe tener una cuenta comercial con un DPA vigente
+del proveedor elegido. Antes de registrar el consentimiento, el bot exige que la
+persona confirme también un mecanismo válido para la transferencia internacional
+de su contrato. Esta declaración no sustituye la comprobación contractual: la
+responsable debe revisar periódicamente DPA, subencargados y mecanismo aplicable
+de Groq, OpenAI, Anthropic y Google mientras esos proveedores estén habilitados.
+
 ## Derechos
 
 - acceso: `/privacidad`;
 - rectificación: `/perfil` y `/clave`;
 - supresión: `/borrar`;
-- retirada del consentimiento de Groq: eliminar la clave con `/clave`;
+- retirada del consentimiento del proveedor: eliminar la clave con `/clave`;
 - limitación, oposición, portabilidad y reclamaciones: contacto de la persona
   responsable mostrado por `CONTROLLER_CONTACT`.
 
@@ -92,6 +102,10 @@ pendiente (DP-07; RGPD 18, 20 y 21).
 
 - chats privados únicamente y acceso lógico por `chat_id`;
 - AES-GCM de 256 bits, IV aleatorio y `chat_id` como dato asociado;
+- descifrado de la clave solo durante la creación y ejecución del adaptador de
+  la petición;
+- sustitución transaccional que destruye ciphertext e IV anteriores y bloquea
+  solo proveedor, evidencia del consentimiento y huella irreversible;
 - una réplica, transacciones inmediatas, WAL y claves foráneas;
 - errores y eventos sin identificadores, preguntas ni secretos;
 - valores de perfil restrictivos por defecto;
@@ -118,7 +132,7 @@ su DPA y política. La guía de operación documenta revisión e incidentes.
 | Exposición de una clave | Borrado del mensaje, cifrado, variables y logs mínimos | Telegram conserva el mensaje si `deleteMessage` falla |
 | Pérdida o corrupción del volumen | Volumen persistente y procedimiento de copias | Aún falta decidir y probar el calendario |
 | Restaurar datos suprimidos | Bloqueo y procedimiento de restauración | Requiere registro operativo de solicitudes posteriores |
-| Transferencia internacional | DPF activo y SCC del DPA | Cambios de certificación, DPA o subencargados |
+| Transferencia internacional | DPF o mecanismo contractual aplicable; cuenta comercial y DPA exigidos para IA | Cambios de certificación, contrato, DPA o subencargados |
 | Coste o abuso | Tope de familias, límite por chat y una réplica | No hay límite de gasto del workspace configurado |
 | Datos de menores | Franja sin nombre ni fecha; aceptación de adulto | Verificación de tutela solo declarativa |
 
@@ -127,8 +141,9 @@ su DPA y política. La guía de operación documenta revisión e incidentes.
 La implementación reduce el tratamiento a pequeña escala y separa los datos de
 cada familia. No se declara la DPIA cerrada. Antes de ampliar el piloto quedan:
 
-- validar el plazo de bloqueo y la verificación de tutela;
-- confirmar formalización del DPA y revisar subencargados;
+- validar la verificación de tutela;
+- confirmar formalización de cada DPA y revisar mecanismos de transferencia y
+  subencargados;
 - fijar un límite de gasto;
 - decidir, probar y registrar copias y restauraciones;
 - definir los procedimientos de limitación, oposición y portabilidad;

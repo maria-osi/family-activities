@@ -1,3 +1,4 @@
+import logging
 from dataclasses import dataclass, field
 from datetime import date
 from enum import Enum
@@ -19,6 +20,8 @@ from family_culture_bot.application.find_family_search_profile import (
 from family_culture_bot.application.send_weekly_recommendations import MessageSender
 
 __all__ = ["ChatAnswerKind"]
+
+_LOGGER = logging.getLogger(__name__)
 
 
 class ClarificationTopic(Enum):
@@ -104,8 +107,9 @@ def answer_activity_question(
                 question, today=today, home_area=profile.home_area
             )
             ai_interpreted = True
-        except QueryInterpreterError:
-            pass
+        except QueryInterpreterError as error:
+            failure = error.failure.value if error.failure is not None else "unknown"
+            _LOGGER.warning("event=query_interpreter_failed failure=%s", failure)
     if isinstance(interpreted, ClarificationRequest):
         kind = _KIND_BY_TOPIC[interpreted.topic]
         sender.send_message(

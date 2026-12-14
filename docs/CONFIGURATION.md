@@ -15,6 +15,9 @@ fuera de Git.
 | `MAX_USERS` | Máximo de familias registradas o en alta; entero positivo. | `4` |
 | `WEEKLY_SEND_TIME` | Hora de envío con formato `HH:MM`, en `Europe/Madrid`. | `09:00` |
 | `GROQ_MODEL` | Modelo usado con la clave de cada familia. | `openai/gpt-oss-20b` |
+| `OPENAI_MODEL` | Modelo usado para OpenAI. | `gpt-4o-mini` |
+| `CLAUDE_MODEL` | Modelo usado para Claude. | `claude-3-5-haiku-20241022` |
+| `GEMINI_MODEL` | Modelo usado para Gemini. | `gemini-2.0-flash-001` |
 
 Si falta una variable obligatoria o su formato es inválido, el proceso termina
 antes de conectarse a Telegram. El error nombra la variable, nunca el valor.
@@ -29,16 +32,19 @@ campos que no pregunta salen de `config/profile_defaults.yml`, que contiene
 solo valores restrictivos y ningún dato real.
 
 `config/privacy_notice.yml` es la única fuente de los textos básico, completo y
-de Groq. Su `version` se guarda con cada consentimiento. Si cambia el sentido
-del texto, incrementa la versión.
+específico de Groq, OpenAI, Claude y Gemini. Su `version` se guarda con cada
+consentimiento. Si cambia el sentido del texto, incrementa la versión. El alta
+solo admite una clave de una cuenta comercial con DPA vigente y mecanismo de
+transferencia internacional aplicable.
 
 ## Base de datos
 
 SQLite guarda:
 
 - cuenta, estado del alta, distrito y franjas de edad por `chat_id`;
-- consentimientos con versión y fecha;
-- clave de Groq cifrada, con IV aleatorio y el `chat_id` como dato asociado;
+- consentimientos con versión, fecha y proveedor;
+- proveedor activo o pendiente y una única clave cifrada, con IV aleatorio y
+  el `chat_id` como dato asociado;
 - último `update_id`, límite de mensajes y registros de envíos por familia;
 - datos bloqueados por supresión o rectificación.
 
@@ -46,12 +52,16 @@ Las migraciones numeradas están en
 `src/family_culture_bot/infrastructure/sqlite/migrations/` y se aplican al
 arrancar. El directorio padre de `DATABASE_PATH` debe existir y ser escribible:
 el proceso no lo crea para evitar una base efímera si falta el volumen.
+La migración `002_add_llm_provider.sql` asigna Groq a las cuentas que ya tenían
+su clave o consentimiento y lleva las altas incompletas a elegir proveedor.
 
 Conservación:
 
 - envíos y huellas: 56 días;
 - altas sin completar: 7 días;
-- datos bloqueados: 3 años, plazo pendiente de validación jurídica.
+- datos bloqueados: 3 años. Al cambiar o quitar el proveedor, la clave anterior,
+  su ciphertext y su IV se destruyen; solo se bloquean el proveedor, la evidencia
+  del consentimiento y una huella irreversible de la clave.
 
 ## Ficheros versionados
 

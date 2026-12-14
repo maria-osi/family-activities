@@ -1,0 +1,62 @@
+import json
+from collections.abc import Callable
+from http.client import HTTPSConnection
+
+from family_culture_bot.domain.activity_question import AreaMap
+from family_culture_bot.infrastructure.interpreter.http_query_interpreter import (
+    INSTRUCTIONS,
+    TIMEOUT_SECONDS,
+    Connection,
+    HttpQueryInterpreter,
+)
+
+DEFAULT_CLAUDE_MODEL = "claude-3-5-haiku-20241022"
+_HOST = "api.anthropic.com"
+_PATH = "/v1/messages"
+
+
+def _open_claude_connection() -> Connection:
+    return HTTPSConnection(_HOST, timeout=TIMEOUT_SECONDS)  # type: ignore[return-value]
+
+
+def _payload(model: str, question: str) -> dict[str, object]:
+    return {
+        "model": model,
+        "max_tokens": 200,
+        "system": INSTRUCTIONS,
+        "messages": [{"role": "user", "content": question}],
+        "temperature": 0,
+    }
+
+
+def _parse(raw: bytes) -> object:
+    return json.loads(raw)["content"][0]["text"]
+
+
+def _headers(api_key: str) -> dict[str, str]:
+    return {
+        "x-api-key": api_key,
+        "anthropic-version": "2023-06-01",
+        "Content-Type": "application/json",
+    }
+
+
+class ClaudeQueryInterpreter(HttpQueryInterpreter):
+    def __init__(
+        self,
+        api_key: str,
+        model: str,
+        area_map: AreaMap,
+        *,
+        connection_factory: Callable[[], Connection] = _open_claude_connection,
+    ) -> None:
+        super().__init__(
+            api_key,
+            model,
+            area_map,
+            connection_factory=connection_factory,
+            path=_PATH,
+            build_payload=_payload,
+            parse_content=_parse,
+            headers=_headers,
+        )
