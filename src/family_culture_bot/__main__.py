@@ -1,47 +1,84 @@
 """Punto de entrada de Family Culture Bot y raíz de composición."""
 
+import logging
 import os
 import sys
 import threading
 import time
 from collections.abc import Callable, Mapping
 from datetime import datetime
+from functools import partial
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from family_culture_bot.application.answer_activity_question import (
-    answer_activity_question,
+from family_culture_bot.application.accept_data_consent import accept_data_consent
+from family_culture_bot.application.accept_groq_consent import accept_groq_consent
+from family_culture_bot.application.answer_family_question import (
+    answer_family_question,
 )
+from family_culture_bot.application.block_family_data import block_family_data
+from family_culture_bot.application.check_message_rate import check_message_rate
+from family_culture_bot.application.choose_child_ages import choose_child_ages
+from family_culture_bot.application.choose_home_area import choose_home_area
 from family_culture_bot.application.combine_activity_sources import (
     CombinedActivitySource,
 )
-from family_culture_bot.application.find_family_profile import find_family_profile
-from family_culture_bot.application.send_chat_guide import send_chat_guide
-from family_culture_bot.application.send_weekly_recommendations import (
-    send_weekly_recommendations,
+from family_culture_bot.application.find_chat_step import find_chat_step
+from family_culture_bot.application.find_family_data import find_family_data
+from family_culture_bot.application.find_last_update_id import find_last_update_id
+from family_culture_bot.application.privacy_notice import find_privacy_notice
+from family_culture_bot.application.profile_defaults import find_profile_defaults
+from family_culture_bot.application.remove_llm_key import remove_llm_key
+from family_culture_bot.application.request_llm_key_change import (
+    request_llm_key_change,
 )
-from family_culture_bot.domain.activity_question import AreaMap
+from family_culture_bot.application.restart_family_profile import (
+    restart_family_profile,
+)
+from family_culture_bot.application.save_last_update_id import save_last_update_id
+from family_culture_bot.application.save_llm_key import save_llm_key
+from family_culture_bot.application.send_chat_guide import send_chat_guide
+from family_culture_bot.application.send_pending_registration_step import (
+    send_pending_registration_step,
+)
+from family_culture_bot.application.send_weekly_to_families import (
+    send_weekly_to_families,
+)
+from family_culture_bot.application.skip_llm_key import skip_llm_key
+from family_culture_bot.application.start_family_registration import (
+    start_family_registration,
+)
 from family_culture_bot.domain.errors import DomainError
+from family_culture_bot.infrastructure.crypto.aes_gcm_llm_key_cipher import (
+    AesGcmLlmKeyCipher,
+    MasterKeyError,
+)
 from family_culture_bot.infrastructure.groq.groq_query_interpreter import (
     DEFAULT_GROQ_MODEL,
-    GroqQueryInterpreter,
 )
-from family_culture_bot.infrastructure.interpreter.local_query_interpreter import (
-    LocalQueryInterpreter,
+from family_culture_bot.infrastructure.groq.groq_query_interpreter_factory import (
+    GroqQueryInterpreterFactory,
 )
 from family_culture_bot.infrastructure.profiles.yaml_area_map_reader import (
     YamlAreaMapReader,
 )
-from family_culture_bot.infrastructure.profiles.yaml_profile_reader import (
-    YamlProfileReader,
+from family_culture_bot.infrastructure.profiles.yaml_privacy_notice_reader import (
+    YamlPrivacyNoticeReader,
+)
+from family_culture_bot.infrastructure.profiles.yaml_profile_defaults_reader import (
+    YamlProfileDefaultsReader,
 )
 from family_culture_bot.infrastructure.sources.madrid_activity_source import (
     MadridActivitySource,
     madrid_libraries_source,
 )
-from family_culture_bot.infrastructure.sqlite.delivery_log import (
-    DeliveryLogError,
-    SqliteDeliveryLog,
+from family_culture_bot.infrastructure.sqlite.database import (
+    DatabaseError,
+    SqliteDatabase,
+)
+from family_culture_bot.infrastructure.sqlite.delivery_log import SqliteDeliveryLog
+from family_culture_bot.infrastructure.sqlite.family_accounts import (
+    SqliteFamilyAccounts,
 )
 from family_culture_bot.infrastructure.telegram.telegram_message_sender import (
     TelegramMessageSender,
@@ -52,19 +89,21 @@ from family_culture_bot.presentation.schedule.weekly_schedule import (
     run_weekly_schedule,
 )
 from family_culture_bot.presentation.telegram.telegram_updates import (
+    ChatActions,
     TelegramTokenRejectedError,
     run_telegram_updates,
 )
 
 _TOKEN = "TELEGRAM_BOT_TOKEN"
-_CHAT_ID = "TELEGRAM_CHAT_ID"
+_MASTER_KEY = "LLM_KEY_MASTER_KEY"
+_CONTROLLER_CONTACT = "CONTROLLER_CONTACT"
+_DATABASE_PATH = "DATABASE_PATH"
+_MAX_USERS = "MAX_USERS"
 _SEND_TIME = "WEEKLY_SEND_TIME"
-_LOG_PATH = "DELIVERY_LOG_PATH"
-_GROQ_ENABLED = "GROQ_ENABLED"
-_GROQ_API_KEY = "GROQ_API_KEY"
 _GROQ_MODEL = "GROQ_MODEL"
+_REQUIRED = (_TOKEN, _MASTER_KEY, _CONTROLLER_CONTACT, _DATABASE_PATH)
 _DEFAULT_SEND_TIME = "09:00"
-_DEFAULT_LOG_PATH = "data/delivery_log.db"
+_DEFAULT_MAX_USERS = 4
 _CONFIG_ERROR_EXIT = 2
 _FAILURE_EXIT = 1
 _MADRID = ZoneInfo("Europe/Madrid")
@@ -82,41 +121,31 @@ def _read_variable(environ: Mapping[str, str], name: str) -> str:
     return environ.get(name, "").strip()
 
 
-def _build_fallback_interpreter(
-    environ: Mapping[str, str], area_map: AreaMap
-) -> GroqQueryInterpreter | None:
-    if _read_variable(environ, _GROQ_ENABLED).lower() != "true":
+def _parse_max_users(text: str) -> int | None:
+    if not text:
+        return _DEFAULT_MAX_USERS
+    if not (text.isascii() and text.isdigit()) or int(text) < 1:
         return None
-    api_key = _read_variable(environ, _GROQ_API_KEY)
-    if not api_key:
-        return None
-    model = _read_variable(environ, _GROQ_MODEL) or DEFAULT_GROQ_MODEL
-    return GroqQueryInterpreter(api_key, model, area_map)
-
-
-def _parse_chat_id(text: str) -> int | None:
-    if not (text.isascii() and text.isdigit()):
-        return None
-    chat_id = int(text)
-    return chat_id if chat_id > 0 else None
+    return int(text)
 
 
 def main(environ: Mapping[str, str] | None = None) -> int:
-    """Arranca el programador semanal o conserva el arranque local."""
+    """Arranca el programador semanal y el long polling para varias familias."""
     environ = os.environ if environ is None else environ
-    token = _read_variable(environ, _TOKEN)
-    raw_chat_id = _read_variable(environ, _CHAT_ID)
-    if not token and not raw_chat_id:
-        print("La base de Family Culture Bot está disponible.")
-        return 0
-    if not token:
-        return _fail(f"Falta la variable de entorno {_TOKEN}.", _CONFIG_ERROR_EXIT)
-    if not raw_chat_id:
-        return _fail(f"Falta la variable de entorno {_CHAT_ID}.", _CONFIG_ERROR_EXIT)
-    chat_id = _parse_chat_id(raw_chat_id)
-    if chat_id is None:
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s %(message)s")
+    missing = [name for name in _REQUIRED if not _read_variable(environ, name)]
+    if missing:
         return _fail(
-            f"La variable de entorno {_CHAT_ID} debe ser un entero positivo.",
+            f"Falta la variable de entorno {', '.join(missing)}."
+            if len(missing) == 1
+            else f"Faltan las variables de entorno {', '.join(missing)}.",
+            _CONFIG_ERROR_EXIT,
+        )
+    token = _read_variable(environ, _TOKEN)
+    max_users = _parse_max_users(_read_variable(environ, _MAX_USERS))
+    if max_users is None:
+        return _fail(
+            f"La variable de entorno {_MAX_USERS} debe ser un entero positivo.",
             _CONFIG_ERROR_EXIT,
         )
     try:
@@ -128,17 +157,34 @@ def main(environ: Mapping[str, str] | None = None) -> int:
             f"La variable de entorno {_SEND_TIME} debe tener el formato HH:MM.",
             _CONFIG_ERROR_EXIT,
         )
-    log_path = Path(_read_variable(environ, _LOG_PATH) or _DEFAULT_LOG_PATH)
-
     try:
-        profile = find_family_profile(YamlProfileReader())
-    except DomainError as error:
-        return _fail(str(error), _CONFIG_ERROR_EXIT)
-
+        cipher = AesGcmLlmKeyCipher(_read_variable(environ, _MASTER_KEY))
+    except MasterKeyError:
+        return _fail(
+            f"La variable de entorno {_MASTER_KEY} debe ser una clave de 32 bytes "
+            "en base64.",
+            _CONFIG_ERROR_EXIT,
+        )
     try:
         area_map = YamlAreaMapReader().find_area_map()
+        profile_defaults = find_profile_defaults(YamlProfileDefaultsReader())
+        notice = find_privacy_notice(
+            YamlPrivacyNoticeReader(_read_variable(environ, _CONTROLLER_CONTACT))
+        )
     except DomainError as error:
         return _fail(str(error), _CONFIG_ERROR_EXIT)
+
+    try:
+        database = SqliteDatabase(Path(_read_variable(environ, _DATABASE_PATH)))
+    except DatabaseError as error:
+        return _fail(str(error), _FAILURE_EXIT)
+    accounts = SqliteFamilyAccounts(database)
+    log = SqliteDeliveryLog(database)
+    source = CombinedActivitySource((MadridActivitySource(), madrid_libraries_source()))
+    sender = TelegramMessageSender(token, sleep=time.sleep)
+    interpreter_factory = GroqQueryInterpreterFactory(
+        _read_variable(environ, _GROQ_MODEL) or DEFAULT_GROQ_MODEL, area_map
+    )
 
     failures: list[BaseException] = []
     stop = threading.Event()
@@ -157,27 +203,89 @@ def main(environ: Mapping[str, str] | None = None) -> int:
     def wait(seconds: float) -> None:
         stop.wait(seconds)
 
-    try:
-        log = SqliteDeliveryLog(log_path)
-        source = CombinedActivitySource(
-            (MadridActivitySource(), madrid_libraries_source())
-        )
-        sender = TelegramMessageSender(token, chat_id, sleep=time.sleep)
-        interpreter = LocalQueryInterpreter(area_map)
-        fallback_interpreter = _build_fallback_interpreter(environ, area_map)
-    except DeliveryLogError as error:
-        return _fail(str(error), _FAILURE_EXIT)
+    def now() -> datetime:
+        return datetime.now(_MADRID)
+
+    step_context = {
+        "accounts": accounts,
+        "notice": notice,
+        "area_map": area_map,
+        "sender": sender,
+    }
+    actions = ChatActions(
+        check_rate=lambda chat_id: check_message_rate(
+            chat_id, accounts=accounts, now=now()
+        ),
+        find_step=lambda chat_id: find_chat_step(chat_id, accounts=accounts),
+        start_registration=lambda chat_id: start_family_registration(
+            chat_id, max_users=max_users, today=now().date(), **step_context
+        ),
+        accept_data_consent=lambda chat_id: accept_data_consent(
+            chat_id, at=now(), **step_context
+        ),
+        accept_groq_consent=lambda chat_id: accept_groq_consent(
+            chat_id, at=now(), **step_context
+        ),
+        choose_area=lambda chat_id, area: choose_home_area(
+            chat_id, area, **step_context
+        ),
+        choose_ages=lambda chat_id, text: choose_child_ages(
+            chat_id, text, **step_context
+        ),
+        skip_key=lambda chat_id: skip_llm_key(chat_id, **step_context),
+        save_key=lambda chat_id, message_id, text: save_llm_key(
+            chat_id,
+            message_id,
+            text,
+            cipher=cipher,
+            today=now().date(),
+            **step_context,
+        ),
+        request_key_change=lambda chat_id: request_llm_key_change(
+            chat_id, **step_context
+        ),
+        remove_key=lambda chat_id: remove_llm_key(
+            chat_id, today=now().date(), **step_context
+        ),
+        restart_profile=lambda chat_id: restart_family_profile(
+            chat_id, today=now().date(), **step_context
+        ),
+        erase_data=lambda chat_id: block_family_data(
+            chat_id, accounts=accounts, sender=sender, today=now().date()
+        ),
+        show_privacy=lambda chat_id: find_family_data(
+            chat_id, accounts=accounts, log=log, notice=notice, sender=sender
+        ),
+        repeat_step=lambda chat_id: _repeat_pending_step(chat_id, **step_context),
+        answer_question=lambda chat_id, question: answer_family_question(
+            chat_id,
+            question,
+            accounts=accounts,
+            cipher=cipher,
+            interpreter_factory=interpreter_factory,
+            source=source,
+            sender=sender,
+            profile_defaults=profile_defaults,
+            today=now().date(),
+        ),
+        send_guide=lambda chat_id, guide: send_chat_guide(
+            guide, chat_id=chat_id, sender=sender
+        ),
+        find_last_update_id=partial(find_last_update_id, accounts=accounts),
+        save_last_update_id=lambda update_id: save_last_update_id(
+            update_id, accounts=accounts
+        ),
+    )
 
     def run_schedule() -> None:
         run_weekly_schedule(
-            lambda friday: send_weekly_recommendations(
-                source,
-                sender,
-                log,
+            lambda friday: send_weekly_to_families(
                 friday,
-                home_area=profile.home_area,
-                nearby_areas=profile.nearby_areas,
-                child_age_bands=profile.child_age_bands,
+                accounts=accounts,
+                source=source,
+                sender=sender,
+                log=log,
+                profile_defaults=profile_defaults,
             ),
             send_time=send_time,
             clock=lambda: datetime.now().astimezone(),
@@ -186,23 +294,7 @@ def main(environ: Mapping[str, str] | None = None) -> int:
         )
 
     def run_updates() -> None:
-        run_telegram_updates(
-            lambda question: answer_activity_question(
-                question,
-                interpreter=interpreter,
-                fallback_interpreter=fallback_interpreter,
-                source=source,
-                sender=sender,
-                profile=profile,
-                today=datetime.now(_MADRID).date(),
-            ),
-            lambda guide: send_chat_guide(guide, sender=sender),
-            token=token,
-            chat_id=chat_id,
-            monotonic=time.monotonic,
-            sleep=wait,
-            should_stop=stop.is_set,
-        )
+        run_telegram_updates(actions, token=token, sleep=wait, should_stop=stop.is_set)
 
     threads = [
         threading.Thread(target=run_guarded(run_schedule), daemon=True),
@@ -219,11 +311,17 @@ def main(environ: Mapping[str, str] | None = None) -> int:
     return _exit_code(failures)
 
 
+def _repeat_pending_step(chat_id: int, **context) -> None:
+    account = context["accounts"].find_family_account(chat_id)
+    if account is not None:
+        send_pending_registration_step(account, **context)
+
+
 def _exit_code(failures: list[BaseException]) -> int:
     if not failures:
         return 0
     error = failures[0]
-    if isinstance(error, DeliveryLogError):
+    if isinstance(error, DatabaseError):
         return _fail(str(error), _FAILURE_EXIT)
     if isinstance(error, TelegramTokenRejectedError):
         return _fail(_TOKEN_REJECTED, _CONFIG_ERROR_EXIT)

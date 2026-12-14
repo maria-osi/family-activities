@@ -1,0 +1,50 @@
+# Información de protección de datos que el bot muestra en el alta, en
+# /privacidad y antes de pedir la clave de Groq. `version` se guarda con cada
+# consentimiento: súbela cuando cambie el sentido de un texto.
+# `{controller_contact}` se sustituye por la variable CONTROLLER_CONTACT.
+version: "2026-12-14"
+
+basic: |-
+  Antes de empezar, esto es lo básico sobre tus datos.
+
+  Responsable: la persona titular del bot (contacto: {controller_contact}).
+  Finalidad: enviarte cada viernes un resumen de actividades culturales infantiles y responder a tus preguntas en este chat.
+  Datos: el identificador de este chat, el distrito donde vivís y la franja de edad del menor. Sin nombres ni fechas de nacimiento.
+  Base: tu consentimiento, que das como persona adulta con la patria potestad o la tutela del menor. Puedes retirarlo cuando quieras con /borrar.
+  Derechos: acceso (/privacidad), rectificación (/perfil y /clave) y supresión (/borrar). Para otros derechos o reclamaciones, escribe al contacto.
+  Los datos se guardan en un volumen de Railway, en la región de la UE. Railway es una empresa de EE. UU.; figura activa en el Marco de Privacidad de Datos UE-EE. UU. y su anexo de tratamiento incorpora cláusulas contractuales tipo como alternativa.
+  /privacidad te da la información completa.
+
+  Pulsa el botón para aceptar y continuar.
+
+full: |-
+  Información sobre protección de datos
+
+  Responsable: la persona titular del bot (contacto: {controller_contact}).
+
+  Datos y plazos:
+  • Identificador del chat: entregar respuestas y resúmenes. Hasta /borrar.
+  • Distrito y franja de edad del menor: seleccionar y ordenar actividades. Hasta /borrar o /perfil.
+  • Clave de Groq, cifrada y solo si la das: interpretar tus preguntas. Hasta /clave o /borrar.
+  • Estado y fecha de alta: llevar el alta y aplicar el tope de familias. Hasta /borrar; un alta sin terminar se borra a los 7 días.
+  • Consentimientos con su fecha y versión: demostrar que los diste. Hasta /borrar.
+  • Viernes enviados y huellas de las fichas: no repetirte actividades. 56 días.
+  • Datos bloqueados: lo que corriges o suprimes se reserva, sin uso, a disposición de jueces, tribunales, Ministerio Fiscal y autoridades de protección de datos durante 3 años desde el bloqueo; después se destruye.
+  No guardo el texto de tus preguntas, ni nombres, ni apellidos, ni fechas de nacimiento.
+
+  Base: tu consentimiento como persona adulta con la patria potestad o la tutela del menor. El envío de tus preguntas a Groq es otra finalidad, con su propio consentimiento.
+
+  Destinatarios:
+  • Railway aloja el servicio y el volumen de datos, en la región de la UE, como encargado del tratamiento. Es una empresa de EE. UU.; figura activa en el Marco de Privacidad de Datos UE-EE. UU. y su anexo de tratamiento incorpora cláusulas contractuales tipo como alternativa. En el plan actual conserva los registros técnicos durante 7 días.
+  • Telegram entrega los mensajes como responsable independiente de su servicio de mensajería.
+  • Groq recibe el texto de tu pregunta solo si das tu clave, bajo tu propio contrato con Groq.
+
+  Derechos: acceso con /privacidad, rectificación con /perfil y /clave, supresión con /borrar. Para limitación, oposición, portabilidad o una reclamación, escribe a {controller_contact}. También puedes reclamar ante la Agencia Española de Protección de Datos.
+
+groq: |-
+  Clave de Groq (opcional)
+
+  Si das tu clave de Groq, las preguntas que el bot no entiende en local se envían a Groq con tu clave y bajo tu propio contrato con Groq. Groq recibe solo el texto de la pregunta, nunca tu zona, la edad del menor ni tu chat.
+  El bot guarda la clave cifrada y borra el mensaje donde la envías. Puedes quitarla cuando quieras con /clave. Te recomiendo revocarla en Groq si dejas de usar el bot.
+
+  Si aceptas, el bot te pedirá la clave. Si no, puedes omitirlo: el bot seguirá funcionando en local.

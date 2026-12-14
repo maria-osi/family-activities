@@ -1,0 +1,20 @@
+# Valores por defecto de los campos del perfil que el alta no pregunta.
+# Son los más restrictivos, no llevan datos reales y son la única fuente de
+# estos valores. La zona y la franja de edad las da cada familia en el alta.
+nearby_areas: []
+search_radius_km: 5
+lookahead_days: 7
+budget:
+  prefer_free: true
+  max_price_eur: 0
+interests: []
+delivery:
+  weekly_digest_day: friday
+  urgent_registration_alerts: false
+filters:
+  require_reliable_age_match: true
+  require_future_date: true
+  require_location: true
+  require_official_or_verifiable_link: true
+  exclude_seen_events: true
+  include_commercial_fallback: false

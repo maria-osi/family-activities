@@ -22,13 +22,13 @@ from family_culture_bot.application.send_weekly_recommendations import (
 )
 from family_culture_bot.domain.weekly_delivery import (
     find_activity_fingerprint,
-    find_retention_cutoff,
 )
 from family_culture_bot.infrastructure.sources.madrid_activity_source import (
     MadridActivitySource,
 )
 
 FRIDAY = date(2026, 12, 11)
+CHAT_ID = 12345
 SUNDAY = date(2026, 12, 13)
 ACTIVITY = CulturalActivitySummary(
     title="Taller ficticio",
@@ -73,7 +73,8 @@ class Sender:
         self.fail = fail
         self.sent: list[str] = []
 
-    def send_message(self, message: RichMessage) -> None:
+    def send_message(self, chat_id: int, message: RichMessage) -> None:
+        assert chat_id == CHAT_ID
         if self.fail:
             raise MessageDeliveryError()
         self.sent.append(message.plain_text)
@@ -85,15 +86,15 @@ class Log:
         self.purged: list[date] = []
         self.events: list[str] = []
 
-    def find_confirmed_delivery(self, friday: date) -> bool:
+    def find_confirmed_delivery(self, chat_id: int, friday: date) -> bool:
         self.events.append("find_confirmed")
         return friday in self.confirmed
 
-    def find_delivered_fingerprints(self) -> frozenset[str]:
+    def find_delivered_fingerprints(self, chat_id: int) -> frozenset[str]:
         return frozenset(f for values in self.confirmed.values() for f in values)
 
     def record_confirmed_delivery(
-        self, friday: date, fingerprints: tuple[str, ...]
+        self, chat_id: int, friday: date, fingerprints: tuple[str, ...]
     ) -> None:
         self.events.append("record")
         self.confirmed[friday] = fingerprints
@@ -116,7 +117,7 @@ def test_search_uses_delivery_window() -> None:
     source = Source(result(*inside, *outside))
     sender, log = Sender(), Log()
 
-    outcome = send_weekly_recommendations(source, sender, log, FRIDAY)
+    outcome = send_weekly_recommendations(source, sender, log, FRIDAY, chat_id=CHAT_ID)
 
     assert outcome is WeeklyDeliveryOutcome.ACTIVITIES
     assert "viernes" in sender.sent[0]
@@ -130,7 +131,9 @@ def test_only_included_activities_are_recorded() -> None:
     many = tuple(make(f"Taller{number}") for number in range(200))
     sender, log = Sender(), Log()
 
-    send_weekly_recommendations(Source(result(*many)), sender, log, FRIDAY)
+    send_weekly_recommendations(
+        Source(result(*many)), sender, log, FRIDAY, chat_id=CHAT_ID
+    )
 
     text = sender.sent[0]
     recorded = log.confirmed[FRIDAY]
@@ -144,8 +147,8 @@ def test_only_included_activities_are_recorded() -> None:
 def test_confirmed_delivery_is_not_repeated() -> None:
     source, sender, log = Source(result(make("a"))), Sender(), Log()
 
-    first = send_weekly_recommendations(source, sender, log, FRIDAY)
-    second = send_weekly_recommendations(source, sender, log, FRIDAY)
+    first = send_weekly_recommendations(source, sender, log, FRIDAY, chat_id=CHAT_ID)
+    second = send_weekly_recommendations(source, sender, log, FRIDAY, chat_id=CHAT_ID)
 
     assert first is WeeklyDeliveryOutcome.ACTIVITIES
     assert second is WeeklyDeliveryOutcome.ALREADY_DELIVERED
@@ -157,11 +160,13 @@ def test_unconfirmed_delivery_is_retried() -> None:
     source, log = Source(result(make("a"))), Log()
 
     with pytest.raises(MessageDeliveryError):
-        send_weekly_recommendations(source, Sender(fail=True), log, FRIDAY)
+        send_weekly_recommendations(
+            source, Sender(fail=True), log, FRIDAY, chat_id=CHAT_ID
+        )
     assert log.confirmed == {}
 
     sender = Sender()
-    outcome = send_weekly_recommendations(source, sender, log, FRIDAY)
+    outcome = send_weekly_recommendations(source, sender, log, FRIDAY, chat_id=CHAT_ID)
 
     assert outcome is WeeklyDeliveryOutcome.ACTIVITIES
     assert len(sender.sent) == 1
@@ -177,7 +182,7 @@ def test_delivered_activities_are_not_repeated() -> None:
     sender = Sender()
 
     outcome = send_weekly_recommendations(
-        Source(result(changed, new)), sender, log, FRIDAY
+        Source(result(changed, new)), sender, log, FRIDAY, chat_id=CHAT_ID
     )
 
     assert outcome is WeeklyDeliveryOutcome.ACTIVITIES
@@ -192,7 +197,9 @@ def test_nothing_new_when_all_already_delivered() -> None:
     log.confirmed[date(2026, 12, 4)] = (fingerprint(sent),)
     sender = Sender()
 
-    outcome = send_weekly_recommendations(Source(result(sent)), sender, log, FRIDAY)
+    outcome = send_weekly_recommendations(
+        Source(result(sent)), sender, log, FRIDAY, chat_id=CHAT_ID
+    )
 
     assert outcome is WeeklyDeliveryOutcome.NOTHING_NEW
     assert sender.sent == [
@@ -212,7 +219,10 @@ def test_each_result_has_its_outcome() -> None:
     texts = set()
     for expected, source in cases.items():
         sender = Sender()
-        assert send_weekly_recommendations(source, sender, Log(), FRIDAY) is expected
+        assert (
+            send_weekly_recommendations(source, sender, Log(), FRIDAY, chat_id=CHAT_ID)
+            is expected
+        )
         texts.add(sender.sent[0])
     assert len(texts) == 3
 
@@ -220,7 +230,9 @@ def test_each_result_has_its_outcome() -> None:
 def test_source_failure_sends_degraded_notice() -> None:
     sender, log = Sender(), Log()
 
-    outcome = send_weekly_recommendations(FailingSource(), sender, log, FRIDAY)
+    outcome = send_weekly_recommendations(
+        FailingSource(), sender, log, FRIDAY, chat_id=CHAT_ID
+    )
 
     assert outcome is WeeklyDeliveryOutcome.SOURCE_FAILURE
     assert sender.sent == [
@@ -228,27 +240,20 @@ def test_source_failure_sends_degraded_notice() -> None:
     ]
     assert "secreto" not in sender.sent[0]
     assert log.confirmed == {FRIDAY: ()}
-    assert send_weekly_recommendations(FailingSource(), sender, log, FRIDAY) is (
-        WeeklyDeliveryOutcome.ALREADY_DELIVERED
+    assert send_weekly_recommendations(
+        FailingSource(), sender, log, FRIDAY, chat_id=CHAT_ID
+    ) is (WeeklyDeliveryOutcome.ALREADY_DELIVERED)
+
+
+def test_records_after_sending_and_leaves_the_purge_to_the_weekly_run() -> None:
+    log = Log()
+
+    send_weekly_recommendations(
+        Source(result(make("a"))), Sender(), log, FRIDAY, chat_id=CHAT_ID
     )
 
-
-def test_purges_expired_before_checking_and_records_after_sending() -> None:
-    log = Log()
-
-    send_weekly_recommendations(Source(result(make("a"))), Sender(), log, FRIDAY)
-
-    assert log.purged == [find_retention_cutoff(FRIDAY)]
-    assert log.events == ["purge", "find_confirmed", "record"]
-
-
-def test_purge_runs_even_when_already_delivered() -> None:
-    log = Log()
-    log.confirmed[FRIDAY] = ()
-
-    send_weekly_recommendations(Source(), Sender(), log, FRIDAY)
-
-    assert log.purged == [find_retention_cutoff(FRIDAY)]
+    assert log.purged == []
+    assert log.events == ["find_confirmed", "record"]
 
 
 def test_non_friday_is_rejected_without_side_effects() -> None:
@@ -256,7 +261,9 @@ def test_non_friday_is_rejected_without_side_effects() -> None:
 
     sender, log = Sender(), Log()
     with pytest.raises(DomainError):
-        send_weekly_recommendations(Source(), sender, log, date(2026, 12, 12))
+        send_weekly_recommendations(
+            Source(), sender, log, date(2026, 12, 12), chat_id=CHAT_ID
+        )
     assert sender.sent == []
     assert log.confirmed == {}
 
@@ -271,7 +278,9 @@ def test_fingerprints_do_not_depend_on_message_format() -> None:
     activities = (make("a"), make("b", SUNDAY))
     sender, log = Sender(), Log()
 
-    send_weekly_recommendations(Source(result(*activities)), sender, log, FRIDAY)
+    send_weekly_recommendations(
+        Source(result(*activities)), sender, log, FRIDAY, chat_id=CHAT_ID
+    )
 
     expected = tuple(
         find_activity_fingerprint(a.source_url, a.start_date) for a in activities
@@ -286,7 +295,7 @@ def test_fingerprints_do_not_depend_on_message_format() -> None:
     )
     other_log = Log()
     send_weekly_recommendations(
-        Source(result(*reformatted)), Sender(), other_log, FRIDAY
+        Source(result(*reformatted)), Sender(), other_log, FRIDAY, chat_id=CHAT_ID
     )
     assert other_log.confirmed[FRIDAY] == expected
 
@@ -295,10 +304,12 @@ def test_sender_receives_rich_message_from_digest() -> None:
     received: list[object] = []
 
     class Capturing:
-        def send_message(self, message: RichMessage) -> None:
+        def send_message(self, chat_id: int, message: RichMessage) -> None:
             received.append(message)
 
-    send_weekly_recommendations(Source(result(make("a"))), Capturing(), Log(), FRIDAY)
+    send_weekly_recommendations(
+        Source(result(make("a"))), Capturing(), Log(), FRIDAY, chat_id=CHAT_ID
+    )
 
     assert isinstance(received[0], RichMessage)
     assert any(span.bold for span in received[0].spans)
@@ -333,7 +344,7 @@ def test_series_started_before_window_is_excluded() -> None:
     )
     sender, log = Sender(), Log()
 
-    outcome = send_weekly_recommendations(source, sender, log, FRIDAY)
+    outcome = send_weekly_recommendations(source, sender, log, FRIDAY, chat_id=CHAT_ID)
 
     assert outcome is WeeklyDeliveryOutcome.NO_MATCHES
     assert "Serie ficticia" not in sender.sent[0]
@@ -357,7 +368,7 @@ def test_only_window_dates_are_shown() -> None:
     )
     sender, log = Sender(), Log()
 
-    send_weekly_recommendations(source, sender, log, FRIDAY)
+    send_weekly_recommendations(source, sender, log, FRIDAY, chat_id=CHAT_ID)
 
     text = sender.sent[0]
     assert "SÁBADO 12 DE DICIEMBRE" in text and "Sabado" in text
@@ -376,7 +387,7 @@ def test_repeated_link_records_only_dates_inside_window() -> None:
     )
     sender, log = Sender(), Log()
 
-    send_weekly_recommendations(source, sender, log, FRIDAY)
+    send_weekly_recommendations(source, sender, log, FRIDAY, chat_id=CHAT_ID)
 
     assert log.confirmed[FRIDAY] == (
         find_activity_fingerprint(link, date(2026, 12, 12)),
@@ -396,7 +407,12 @@ def test_digest_cut_keeps_the_nearest_activities() -> None:
     sender, log = Sender(), Log()
 
     send_weekly_recommendations(
-        Source(result(*far, *near)), sender, log, FRIDAY, home_area="Centro"
+        Source(result(*far, *near)),
+        sender,
+        log,
+        FRIDAY,
+        chat_id=CHAT_ID,
+        home_area="Centro",
     )
 
     recorded = log.confirmed[FRIDAY]
@@ -420,6 +436,7 @@ def test_digest_cut_prefers_home_then_nearby_over_the_rest() -> None:
         sender,
         log,
         FRIDAY,
+        chat_id=CHAT_ID,
         home_area="Centro",
         nearby_areas=("Retiro",),
     )
@@ -440,6 +457,7 @@ def test_child_age_bands_keep_only_compatible_activities() -> None:
         sender,
         log,
         FRIDAY,
+        chat_id=CHAT_ID,
         child_age_bands=((3, 5),),
     )
 
@@ -459,6 +477,7 @@ def test_child_age_bands_without_matches_send_the_no_matches_message() -> None:
         sender,
         log,
         FRIDAY,
+        chat_id=CHAT_ID,
         child_age_bands=((3, 5),),
     )
 
@@ -470,7 +489,9 @@ def test_without_child_age_bands_the_weekly_send_does_not_filter_by_age() -> Non
     unknown = make("SinEdad")
     sender, log = Sender(), Log()
 
-    send_weekly_recommendations(Source(result(older, unknown)), sender, log, FRIDAY)
+    send_weekly_recommendations(
+        Source(result(older, unknown)), sender, log, FRIDAY, chat_id=CHAT_ID
+    )
 
     assert set(log.confirmed[FRIDAY]) == {fingerprint(older), fingerprint(unknown)}
 
@@ -487,6 +508,7 @@ def test_digest_is_sorted_by_date_and_groups_proximity_within_each_date() -> Non
         sender,
         log,
         FRIDAY,
+        chat_id=CHAT_ID,
         home_area="Centro",
         nearby_areas=("Retiro",),
     )
@@ -505,7 +527,9 @@ def test_without_areas_the_weekly_order_is_unchanged() -> None:
     second = replace(make("Segunda"), area="Centro")
     sender, log = Sender(), Log()
 
-    send_weekly_recommendations(Source(result(first, second)), sender, log, FRIDAY)
+    send_weekly_recommendations(
+        Source(result(first, second)), sender, log, FRIDAY, chat_id=CHAT_ID
+    )
 
     assert log.confirmed[FRIDAY] == (fingerprint(first), fingerprint(second))
 
@@ -519,6 +543,7 @@ def test_areas_are_keyword_only_and_never_reach_message_or_log() -> None:
         sender,
         log,
         FRIDAY,
+        chat_id=CHAT_ID,
         home_area="Zona Unica",
         nearby_areas=("Zona Vecina",),
     )
@@ -535,7 +560,9 @@ def test_partial_source_failure_sends_activities_with_a_warning() -> None:
     sender, log = Sender(), Log()
     partial = replace(result(make("viernes")), failed_source_count=1)
 
-    outcome = send_weekly_recommendations(Source(partial), sender, log, FRIDAY)
+    outcome = send_weekly_recommendations(
+        Source(partial), sender, log, FRIDAY, chat_id=CHAT_ID
+    )
 
     assert outcome is WeeklyDeliveryOutcome.ACTIVITIES
     assert sender.sent == [

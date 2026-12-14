@@ -135,17 +135,17 @@ def test_late_start_does_not_send_when_already_confirmed():
             return ActivitySearchResult((), 0)
 
     class Sender:
-        def send_message(self, message) -> None:
+        def send_message(self, chat_id, message) -> None:
             sent.append(message.plain_text)
 
     class Log:
-        def find_confirmed_delivery(self, friday):
+        def find_confirmed_delivery(self, chat_id, friday):
             return friday in confirmed
 
-        def find_delivered_fingerprints(self):
+        def find_delivered_fingerprints(self, chat_id):
             return frozenset()
 
-        def record_confirmed_delivery(self, friday, fingerprints):
+        def record_confirmed_delivery(self, chat_id, friday, fingerprints):
             confirmed.add(friday)
 
         def purge_expired_deliveries(self, before):
@@ -154,7 +154,9 @@ def test_late_start_does_not_send_when_already_confirmed():
     outcomes: list[WeeklyDeliveryOutcome] = []
 
     def deliver(friday: date) -> None:
-        outcomes.append(send_weekly_recommendations(Source(), Sender(), Log(), friday))
+        outcomes.append(
+            send_weekly_recommendations(Source(), Sender(), Log(), friday, chat_id=1)
+        )
 
     run(madrid(2026, 12, 11, 15), madrid(2026, 12, 12, 12), deliver)
 
