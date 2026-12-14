@@ -3,7 +3,7 @@
 ## Activos
 
 - token de Telegram y clave maestra de cifrado;
-- claves de Groq de las familias;
+- claves de Groq, OpenAI, Anthropic o Google de las familias;
 - `chat_id`, distrito, franja de edad y consentimientos;
 - historial de envíos y datos bloqueados;
 - volumen SQLite, código y configuración del servicio.
@@ -11,8 +11,9 @@
 ## Límites de confianza
 
 La persona titular administra GitHub y Railway. Telegram es responsable de su
-mensajería. Railway actúa como encargado del alojamiento. Groq recibe únicamente
-el texto de una pregunta bajo el contrato y la clave de la familia. Las agendas
+mensajería. Railway actúa como encargado del alojamiento. El proveedor de IA
+elegido recibe únicamente el texto de una pregunta bajo la cuenta comercial,
+el DPA y la clave de la familia. Las agendas
 públicas no reciben datos personales.
 
 ## Amenazas y mitigaciones
@@ -21,6 +22,7 @@ públicas no reciben datos personales.
 | --- | --- |
 | Secreto en Git o logs | Variables de Railway, `.env` ignorado, errores sin valores y revisión de secretos antes de cada commit. |
 | Clave de una familia usada por otra | AES-GCM con IV aleatorio y `chat_id` como dato asociado; acceso por clave primaria. |
+| Clave anterior conservada tras un cambio | Sustitución transaccional; destrucción del ciphertext y del IV; bloqueo durante tres años solo de proveedor, evidencia del consentimiento y huella SHA-256. |
 | Lectura o respuesta desde un grupo | Solo se aceptan chats privados; los demás no guardan ni reciben nada. |
 | Dos consumidores o escritores | Una réplica; un 409 de Telegram espera y reintenta; SQLite usa transacciones inmediatas y WAL. |
 | Base efímera por volumen ausente | `DATABASE_PATH` debe apuntar a un directorio ya montado y escribible; el proceso no lo crea. |
@@ -36,7 +38,8 @@ públicas no reciben datos personales.
 `TELEGRAM_BOT_TOKEN`, `LLM_KEY_MASTER_KEY` y las claves de cada familia no se
 imprimen. La clave maestra debe rotarse con un procedimiento que vuelva a cifrar
 las claves existentes; sustituirla sin migración hace ilegibles las claves y el
-bot degrada al intérprete local.
+bot degrada al intérprete local. La clave de una familia solo se descifra para
+crear el adaptador de su proveedor durante esa petición.
 
 ## Incidentes
 
@@ -49,6 +52,7 @@ documentación no sustituye una evaluación jurídica de notificación.
 
 La titular controla una infraestructura de terceros y un único volumen. Una
 cuenta administrativa comprometida, una pérdida del volumen o una restauración
-incorrecta pueden afectar a todas las familias. El plazo de bloqueo de tres años
-y el procedimiento definitivo de copias requieren validación jurídica y
-operativa antes de ampliar el piloto.
+incorrecta pueden afectar a todas las familias. El procedimiento definitivo de
+copias requiere validación operativa antes de ampliar el piloto. La base del
+bloqueo de tres años debe revisarse si cambia la normativa o la finalidad de
+conservación.

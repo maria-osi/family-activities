@@ -1,4 +1,4 @@
-import base64
+import hashlib
 import json
 import sqlite3
 from datetime import date, datetime
@@ -8,6 +8,7 @@ from family_culture_bot.application.family_accounts import (
     SealedLlmKey,
 )
 from family_culture_bot.domain.family_account import FamilyAccount, FamilyState
+from family_culture_bot.domain.llm_provider import LlmProvider
 from family_culture_bot.domain.message_rate import MessageRate
 from family_culture_bot.infrastructure.sqlite.database import SqliteDatabase
 
@@ -15,10 +16,14 @@ _ERASURE = "erasure"
 _RECTIFICATION = "rectification"
 _ACCOUNT_COLUMNS = (
     "chat_id, state, home_area, child_ages, llm_key_ciphertext, registered_at,"
-    " completed_at"
+    " completed_at, llm_provider, pending_llm_provider"
 )
 # Estados con el alta terminada: reciben el resumen semanal.
-_DELIVERY_STATES = (FamilyState.ACTIVE.value, FamilyState.AWAITING_NEW_KEY.value)
+_DELIVERY_STATES = (
+    FamilyState.ACTIVE.value,
+    FamilyState.AWAITING_NEW_PROVIDER.value,
+    FamilyState.AWAITING_NEW_KEY.value,
+)
 
 
 def _encode_ages(account: FamilyAccount) -> str:
@@ -32,7 +37,17 @@ def _decode_ages(text: str | None) -> tuple[tuple[int, int], ...]:
 
 
 def _to_account(row: tuple) -> FamilyAccount:
-    chat_id, state, home_area, child_ages, ciphertext, registered_at, completed = row
+    (
+        chat_id,
+        state,
+        home_area,
+        child_ages,
+        ciphertext,
+        registered_at,
+        completed,
+        provider,
+        pending_provider,
+    ) = row
     return FamilyAccount(
         chat_id=chat_id,
         state=FamilyState(state),
@@ -41,11 +56,11 @@ def _to_account(row: tuple) -> FamilyAccount:
         child_ages=_decode_ages(child_ages),
         has_llm_key=ciphertext is not None,
         registration_completed=completed is not None,
+        llm_provider=None if provider is None else LlmProvider(provider),
+        pending_llm_provider=(
+            None if pending_provider is None else LlmProvider(pending_provider)
+        ),
     )
-
-
-def _b64(data: bytes) -> str:
-    return base64.b64encode(data).decode("ascii")
 
 
 def _parse_time(text: str | None) -> datetime | None:
@@ -55,18 +70,33 @@ def _parse_time(text: str | None) -> datetime | None:
 def _upsert_account(connection: sqlite3.Connection, account: FamilyAccount) -> None:
     registered = account.registered_on.isoformat()
     connection.execute(
-        "INSERT INTO families (chat_id, state, home_area, child_ages, registered_at)"
-        " VALUES (?, ?, ?, ?, ?)"
+        "INSERT INTO families"
+        " (chat_id, state, home_area, child_ages, registered_at, llm_provider,"
+        " pending_llm_provider) VALUES (?, ?, ?, ?, ?, ?, ?)"
         " ON CONFLICT (chat_id) DO UPDATE SET state = excluded.state,"
-        " home_area = excluded.home_area, child_ages = excluded.child_ages",
+        " home_area = excluded.home_area, child_ages = excluded.child_ages,"
+        " llm_provider = excluded.llm_provider,"
+        " pending_llm_provider = excluded.pending_llm_provider",
         (
             account.chat_id,
             account.state.value,
             account.home_area,
             _encode_ages(account),
             registered,
+            None if account.llm_provider is None else account.llm_provider.value,
+            (
+                None
+                if account.pending_llm_provider is None
+                else account.pending_llm_provider.value
+            ),
         ),
     )
+    if account.pending_llm_provider is None:
+        connection.execute(
+            "UPDATE families SET pending_llm_consent_version = NULL,"
+            " pending_llm_consented_at = NULL WHERE chat_id = ?",
+            (account.chat_id,),
+        )
     if account.state is FamilyState.ACTIVE:
         connection.execute(
             "UPDATE families SET completed_at = COALESCE(completed_at, ?)"
@@ -100,14 +130,27 @@ def _profile_payload(connection: sqlite3.Connection, chat_id: int) -> dict[str, 
     return {"profile": {"home_area": row[0], "child_ages": _decode_ages(row[1])}}
 
 
-def _key_payload(connection: sqlite3.Connection, chat_id: int) -> dict[str, object]:
+def _key_fingerprint_payload(
+    connection: sqlite3.Connection, chat_id: int
+) -> dict[str, object]:
     row = connection.execute(
         "SELECT llm_key_ciphertext, llm_key_iv FROM families WHERE chat_id = ?",
         (chat_id,),
     ).fetchone()
     if row is None or row[0] is None:
         return {}
-    return {"llm_key": {"ciphertext": _b64(row[0]), "iv": _b64(row[1])}}
+    fingerprint = hashlib.sha256(bytes(row[0])).hexdigest()
+    return {"llm_key": {"fingerprint": fingerprint}}
+
+
+def _llm_history_payload(
+    connection: sqlite3.Connection, chat_id: int
+) -> dict[str, object]:
+    payload = _key_fingerprint_payload(connection, chat_id)
+    if not payload:
+        return {}
+    payload.update(_consent_payload(connection, chat_id, include_data=False))
+    return payload
 
 
 def _consent_payload(
@@ -115,7 +158,8 @@ def _consent_payload(
 ) -> dict[str, object]:
     row = connection.execute(
         "SELECT data_consent_version, data_consented_at,"
-        " groq_consent_version, groq_consented_at FROM families WHERE chat_id = ?",
+        " llm_provider, llm_consent_version, llm_consented_at"
+        " FROM families WHERE chat_id = ?",
         (chat_id,),
     ).fetchone()
     if row is None:
@@ -123,8 +167,12 @@ def _consent_payload(
     consents: dict[str, object] = {}
     if include_data and row[0] is not None:
         consents["data"] = {"version": row[0], "at": row[1]}
-    if row[2] is not None:
-        consents["groq"] = {"version": row[2], "at": row[3]}
+    if row[2] is not None and row[3] is not None:
+        consents["llm"] = {
+            "provider": row[2],
+            "version": row[3],
+            "at": row[4],
+        }
     return {"consents": consents} if consents else {}
 
 
@@ -162,13 +210,24 @@ class SqliteFamilyAccounts:
         with self._database.transaction() as connection:
             row = connection.execute(
                 "SELECT data_consent_version, data_consented_at,"
-                " groq_consent_version, groq_consented_at"
+                " llm_provider, llm_consent_version, llm_consented_at,"
+                " pending_llm_provider, pending_llm_consent_version,"
+                " pending_llm_consented_at"
                 " FROM families WHERE chat_id = ?",
                 (chat_id,),
             ).fetchone()
         if row is None:
             return FamilyConsents()
-        return FamilyConsents(row[0], _parse_time(row[1]), row[2], _parse_time(row[3]))
+        return FamilyConsents(
+            data_version=row[0],
+            data_given_at=_parse_time(row[1]),
+            llm_provider=None if row[2] is None else LlmProvider(row[2]),
+            llm_version=row[3],
+            llm_given_at=_parse_time(row[4]),
+            pending_llm_provider=(None if row[5] is None else LlmProvider(row[5])),
+            pending_llm_version=row[6],
+            pending_llm_given_at=_parse_time(row[7]),
+        )
 
     def find_sealed_llm_key(self, chat_id: int) -> SealedLlmKey | None:
         with self._database.transaction() as connection:
@@ -211,11 +270,26 @@ class SqliteFamilyAccounts:
             )
 
     def save_groq_consent(self, chat_id: int, version: str, at: datetime) -> None:
+        self.save_llm_consent(chat_id, LlmProvider.GROQ, version, at)
+
+    def save_llm_consent(
+        self,
+        chat_id: int,
+        provider: LlmProvider,
+        version: str,
+        at: datetime,
+    ) -> None:
         with self._database.transaction() as connection:
             connection.execute(
-                "UPDATE families SET groq_consent_version = ?, groq_consented_at = ?"
+                "UPDATE families SET pending_llm_provider = ?,"
+                " pending_llm_consent_version = ?, pending_llm_consented_at = ?"
                 " WHERE chat_id = ?",
-                (version, at.isoformat(), chat_id),
+                (
+                    provider.value,
+                    version,
+                    at.isoformat(),
+                    chat_id,
+                ),
             )
 
     def save_message_rate(self, chat_id: int, rate: MessageRate) -> None:
@@ -251,34 +325,77 @@ class SqliteFamilyAccounts:
             _upsert_account(connection, account)
 
     def replace_llm_key(
-        self, account: FamilyAccount, sealed_key: SealedLlmKey, blocked_on: date
+        self,
+        account: FamilyAccount,
+        sealed_key: SealedLlmKey,
+        blocked_on: date,
+        *,
+        provider: LlmProvider | None = None,
+        consent_version: str | None = None,
+        consented_at: datetime | None = None,
     ) -> None:
+        selected_provider = provider or account.llm_provider
+        if selected_provider is None:
+            raise ValueError("La clave necesita un proveedor.")
+        consent_values = (consent_version, consented_at)
+        if any(value is not None for value in consent_values) and any(
+            value is None for value in consent_values
+        ):
+            raise ValueError("El consentimiento del proveedor está incompleto.")
+        if (
+            provider is not None
+            and provider is not account.llm_provider
+            and (consent_version is None or consented_at is None)
+        ):
+            raise ValueError("El proveedor nuevo necesita su consentimiento.")
         with self._database.transaction() as connection:
             _block(
                 connection,
                 account.chat_id,
                 blocked_on,
                 _RECTIFICATION,
-                _key_payload(connection, account.chat_id),
+                _llm_history_payload(connection, account.chat_id),
             )
             _upsert_account(connection, account)
             connection.execute(
-                "UPDATE families SET llm_key_ciphertext = ?, llm_key_iv = ?"
+                "UPDATE families SET llm_key_ciphertext = ?, llm_key_iv = ?,"
+                " llm_provider = ?,"
+                " llm_consent_version = COALESCE(?, llm_consent_version),"
+                " llm_consented_at = COALESCE(?, llm_consented_at),"
+                " groq_consent_version = CASE WHEN ? = 'groq'"
+                " THEN COALESCE(?, groq_consent_version) ELSE NULL END,"
+                " groq_consented_at = CASE WHEN ? = 'groq'"
+                " THEN COALESCE(?, groq_consented_at) ELSE NULL END,"
+                " pending_llm_provider = NULL,"
+                " pending_llm_consent_version = NULL,"
+                " pending_llm_consented_at = NULL"
                 " WHERE chat_id = ?",
-                (sealed_key.ciphertext, sealed_key.iv, account.chat_id),
+                (
+                    sealed_key.ciphertext,
+                    sealed_key.iv,
+                    selected_provider.value,
+                    consent_version,
+                    None if consented_at is None else consented_at.isoformat(),
+                    selected_provider.value,
+                    consent_version,
+                    selected_provider.value,
+                    None if consented_at is None else consented_at.isoformat(),
+                    account.chat_id,
+                ),
             )
 
     def remove_llm_key(self, account: FamilyAccount, blocked_on: date) -> None:
         with self._database.transaction() as connection:
-            payload = _key_payload(connection, account.chat_id)
-            payload.update(
-                _consent_payload(connection, account.chat_id, include_data=False)
-            )
+            payload = _llm_history_payload(connection, account.chat_id)
             _block(connection, account.chat_id, blocked_on, _ERASURE, payload)
             _upsert_account(connection, account)
             connection.execute(
                 "UPDATE families SET llm_key_ciphertext = NULL, llm_key_iv = NULL,"
-                " groq_consent_version = NULL, groq_consented_at = NULL"
+                " llm_provider = NULL, llm_consent_version = NULL,"
+                " llm_consented_at = NULL, groq_consent_version = NULL,"
+                " groq_consented_at = NULL, pending_llm_provider = NULL,"
+                " pending_llm_consent_version = NULL,"
+                " pending_llm_consented_at = NULL"
                 " WHERE chat_id = ?",
                 (account.chat_id,),
             )
@@ -296,7 +413,7 @@ class SqliteFamilyAccounts:
                 "registered_at": row[1],
             }
             payload.update(_profile_payload(connection, chat_id))
-            payload.update(_key_payload(connection, chat_id))
+            payload.update(_key_fingerprint_payload(connection, chat_id))
             payload.update(_consent_payload(connection, chat_id, include_data=True))
             payload["deliveries"] = _delivery_payload(connection, chat_id)
             _block(connection, chat_id, blocked_on, _ERASURE, payload)

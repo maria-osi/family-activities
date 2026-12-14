@@ -13,6 +13,8 @@ from family_culture_bot.application.registration_buttons import (
     AREA_KEY_PREFIX,
     CONSENT_DATA_KEY,
     CONSENT_GROQ_KEY,
+    CONSENT_LLM_KEY,
+    PROVIDER_KEY_PREFIX,
     REMOVE_KEY_KEY,
     SKIP_KEY_KEY,
 )
@@ -182,6 +184,7 @@ class ChatActions:
     send_guide: Callable[[int, ChatGuide], object]
     find_last_update_id: Callable[[], int | None]
     save_last_update_id: Callable[[int], object]
+    choose_provider: Callable[[int, str], object] = lambda _chat_id, _provider: None
 
 
 def run_telegram_updates(
@@ -344,7 +347,7 @@ def _dispatch_callback_query(
         actions.send_guide(chat_id, ChatGuide.HELP)
     elif data == CONSENT_DATA_KEY:
         actions.accept_data_consent(chat_id)
-    elif data == CONSENT_GROQ_KEY:
+    elif data in (CONSENT_LLM_KEY, CONSENT_GROQ_KEY):
         actions.accept_groq_consent(chat_id)
     elif data == SKIP_KEY_KEY:
         actions.skip_key(chat_id)
@@ -352,6 +355,8 @@ def _dispatch_callback_query(
         actions.remove_key(chat_id)
     elif data.startswith(AREA_KEY_PREFIX):
         actions.choose_area(chat_id, data[len(AREA_KEY_PREFIX) :])
+    elif data.startswith(PROVIDER_KEY_PREFIX):
+        actions.choose_provider(chat_id, data[len(PROVIDER_KEY_PREFIX) :])
     else:
         _dispatch_example(data, chat_id, actions)
 

@@ -7,7 +7,8 @@ preguntas en Telegram y envía un resumen semanal. Se ejecuta en Railway con una
 sola réplica, long polling y SQLite persistente.
 
 La selección, las fechas, las zonas y los filtros se resuelven con reglas
-locales. Groq es opcional: solo interpreta una pregunta que el flujo local no
+locales. Cada familia puede usar solo ese camino o elegir Groq, OpenAI, Claude o
+Gemini. El proveedor elegido solo interpreta una pregunta que el flujo local no
 entiende y usa la clave de esa familia.
 
 ## Uso previsto
@@ -26,9 +27,12 @@ El bot guarda el identificador de chat, perfil, consentimientos, estado, límite
 de tasa, clave cifrada opcional e historial de envíos. No guarda preguntas,
 nombres, apellidos ni fechas de nacimiento.
 
-El intérprete local es el camino principal. Si la familia acepta Groq y guarda
-una clave, Groq recibe solo el texto de una pregunta ambigua. El bot valida la
-salida con las reglas locales y vuelve al intérprete local ante error.
+El intérprete local es el camino principal. Si la familia elige un proveedor,
+confirma una cuenta comercial con DPA, consiente y guarda una clave, ese proveedor
+recibe solo el texto de una pregunta ambigua. El modelo depende del proveedor y
+de la variable de despliegue correspondiente. Los cuatro adaptadores normalizan
+zona y fecha; el bot valida esos campos con reglas locales y vuelve al intérprete
+local ante error o configuración incompleta.
 
 ## Evaluación
 
@@ -51,8 +55,8 @@ reinicios, fallos de entrega y de actualización, y aplica la guía de incidente
 
 - Las agendas pueden estar incompletas, desactualizadas o fallar.
 - Una actividad puede no ser adecuada aunque coincida con la franja estimada.
-- Groq puede interpretar mal una zona o fecha; la validación local reduce, no
-  elimina, ese riesgo.
+- El proveedor configurado puede interpretar mal una zona o fecha; la validación
+  local reduce, no elimina, ese riesgo.
 - Una sola réplica evita conflictos, pero crea un único punto de fallo.
 - El coste real necesita observar al menos una semana de uso.
 - Copias, plazo de bloqueo y transferencias internacionales requieren revisión

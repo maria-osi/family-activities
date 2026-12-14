@@ -11,7 +11,7 @@ Objetivo, alcance y principios: [docs/CONSTITUTION.md](docs/CONSTITUTION.md).
 - [docs/USAGE.md](docs/USAGE.md): funcionamiento, envío semanal, preguntas en el chat, reintentos y consulta de actividades.
 - [docs/CONSTITUTION.md](docs/CONSTITUTION.md): objetivo, alcance, principios y tratamiento de datos personales.
 - [docs/operations.md](docs/operations.md): despliegue, copias, registros e incidentes en Railway.
-- [docs/ROADMAP.md](docs/ROADMAP.md): orden de entrega, funcionamiento del bot e integración con Groq.
+- [docs/ROADMAP.md](docs/ROADMAP.md): orden de entrega, funcionamiento del bot e integración con Groq, OpenAI, Claude y Gemini.
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): mapa de capas, dependencias y fronteras.
 - [docs/ai-act.md](docs/ai-act.md): clasificación propuesta según el AI Act.
 - [docs/dpia.md](docs/dpia.md): evaluación de impacto en la protección de datos.

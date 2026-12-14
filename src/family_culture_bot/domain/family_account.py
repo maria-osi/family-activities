@@ -4,14 +4,17 @@ from enum import StrEnum
 
 from .age_band import AgeBand
 from .errors import ErrorLabel, ErrorReason, domain_error
+from .llm_provider import LlmProvider
 
 
 class FamilyState(StrEnum):
     AWAITING_CONSENT = "awaiting_consent"
     AWAITING_AREA = "awaiting_area"
     AWAITING_AGES = "awaiting_ages"
+    AWAITING_PROVIDER = "awaiting_provider"
     AWAITING_KEY = "awaiting_key"
     ACTIVE = "active"
+    AWAITING_NEW_PROVIDER = "awaiting_new_provider"
     AWAITING_NEW_KEY = "awaiting_new_key"
 
 
@@ -24,6 +27,8 @@ class FamilyAccount:
     child_ages: tuple[AgeBand, ...] = ()
     has_llm_key: bool = False
     registration_completed: bool = False
+    llm_provider: LlmProvider | None = None
+    pending_llm_provider: LlmProvider | None = None
 
 
 def _require_state(account: FamilyAccount, *states: FamilyState) -> None:
@@ -55,30 +60,73 @@ def record_child_ages(
     _require_state(account, FamilyState.AWAITING_AGES)
     if not child_ages:
         raise domain_error(ErrorLabel.FAMILY_CHILD_AGES, ErrorReason.INVALID)
-    return replace(account, state=FamilyState.AWAITING_KEY, child_ages=child_ages)
+    return replace(account, state=FamilyState.AWAITING_PROVIDER, child_ages=child_ages)
+
+
+def choose_llm_provider(account: FamilyAccount, provider: LlmProvider) -> FamilyAccount:
+    _require_state(
+        account, FamilyState.AWAITING_PROVIDER, FamilyState.AWAITING_NEW_PROVIDER
+    )
+    next_state = (
+        FamilyState.AWAITING_NEW_KEY
+        if account.state is FamilyState.AWAITING_NEW_PROVIDER
+        else FamilyState.AWAITING_KEY
+    )
+    return replace(account, state=next_state, pending_llm_provider=provider)
 
 
 def skip_llm_key(account: FamilyAccount) -> FamilyAccount:
+    _require_state(account, FamilyState.AWAITING_PROVIDER, FamilyState.AWAITING_KEY)
+    return replace(
+        account,
+        state=FamilyState.ACTIVE,
+        registration_completed=True,
+        pending_llm_provider=None,
+    )
+
+
+def return_to_llm_provider_selection(account: FamilyAccount) -> FamilyAccount:
+    """Vuelve del aviso inicial sin completar el alta ni guardar la selección."""
     _require_state(account, FamilyState.AWAITING_KEY)
-    return replace(account, state=FamilyState.ACTIVE, registration_completed=True)
+    return replace(
+        account,
+        state=FamilyState.AWAITING_PROVIDER,
+        pending_llm_provider=None,
+    )
 
 
-def store_llm_key(account: FamilyAccount, *, groq_consent_given: bool) -> FamilyAccount:
-    """Activa la cuenta con clave; solo con el consentimiento de Groq dado."""
+def store_llm_key(
+    account: FamilyAccount,
+    *,
+    groq_consent_given: bool | None = None,
+    provider: LlmProvider | None = None,
+    provider_consent_given: bool | None = None,
+) -> FamilyAccount:
+    """Activa la cuenta solo con proveedor y consentimiento asociados."""
     _require_state(account, FamilyState.AWAITING_KEY, FamilyState.AWAITING_NEW_KEY)
-    if not groq_consent_given:
+    selected_provider = provider or account.pending_llm_provider or account.llm_provider
+    consent_given = (
+        provider_consent_given
+        if provider_consent_given is not None
+        else groq_consent_given
+    )
+    if selected_provider is None and groq_consent_given:
+        selected_provider = LlmProvider.GROQ
+    if selected_provider is None or not consent_given:
         raise domain_error(ErrorLabel.FAMILY_STATE, ErrorReason.INVALID)
     return replace(
         account,
         state=FamilyState.ACTIVE,
         has_llm_key=True,
         registration_completed=True,
+        llm_provider=selected_provider,
+        pending_llm_provider=None,
     )
 
 
 def request_new_llm_key(account: FamilyAccount) -> FamilyAccount:
     _require_state(account, FamilyState.ACTIVE)
-    return replace(account, state=FamilyState.AWAITING_NEW_KEY)
+    return replace(account, state=FamilyState.AWAITING_NEW_PROVIDER)
 
 
 def request_new_profile(account: FamilyAccount) -> FamilyAccount:
@@ -91,11 +139,21 @@ def request_new_profile(account: FamilyAccount) -> FamilyAccount:
 
 def cancel_new_llm_key(account: FamilyAccount) -> FamilyAccount:
     """Abandona el cambio de clave (`/clave`) y conserva la que hubiera."""
-    _require_state(account, FamilyState.AWAITING_NEW_KEY)
-    return replace(account, state=FamilyState.ACTIVE)
+    _require_state(
+        account, FamilyState.AWAITING_NEW_PROVIDER, FamilyState.AWAITING_NEW_KEY
+    )
+    return replace(account, state=FamilyState.ACTIVE, pending_llm_provider=None)
 
 
 def drop_llm_key(account: FamilyAccount) -> FamilyAccount:
     """Quita la clave desde el cambio de clave; la cuenta sigue activa sin clave."""
-    _require_state(account, FamilyState.AWAITING_NEW_KEY)
-    return replace(account, state=FamilyState.ACTIVE, has_llm_key=False)
+    _require_state(
+        account, FamilyState.AWAITING_NEW_PROVIDER, FamilyState.AWAITING_NEW_KEY
+    )
+    return replace(
+        account,
+        state=FamilyState.ACTIVE,
+        has_llm_key=False,
+        llm_provider=None,
+        pending_llm_provider=None,
+    )

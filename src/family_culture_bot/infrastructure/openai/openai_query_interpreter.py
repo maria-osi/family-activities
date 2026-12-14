@@ -1,0 +1,71 @@
+import json
+from collections.abc import Callable
+from http.client import HTTPSConnection
+
+from family_culture_bot.domain.activity_question import AreaMap
+from family_culture_bot.infrastructure.interpreter.http_query_interpreter import (
+    INSTRUCTIONS,
+    JSON_SCHEMA,
+    TIMEOUT_SECONDS,
+    Connection,
+    HttpQueryInterpreter,
+)
+
+DEFAULT_OPENAI_MODEL = "gpt-4o-mini"
+_HOST = "api.openai.com"
+_PATH = "/v1/chat/completions"
+
+
+def _open_openai_connection() -> Connection:
+    return HTTPSConnection(_HOST, timeout=TIMEOUT_SECONDS)  # type: ignore[return-value]
+
+
+def _payload(model: str, question: str) -> dict[str, object]:
+    return {
+        "model": model,
+        "messages": [
+            {"role": "system", "content": INSTRUCTIONS},
+            {"role": "user", "content": question},
+        ],
+        "response_format": {
+            "type": "json_schema",
+            "json_schema": {
+                "name": "activity_question_phrases",
+                "strict": True,
+                "schema": JSON_SCHEMA,
+            },
+        },
+        "temperature": 0,
+    }
+
+
+def _parse(raw: bytes) -> object:
+    return json.loads(raw)["choices"][0]["message"]["content"]
+
+
+def _headers(api_key: str) -> dict[str, str]:
+    return {
+        "Authorization": f"Bearer {api_key}",
+        "Content-Type": "application/json",
+    }
+
+
+class OpenAIQueryInterpreter(HttpQueryInterpreter):
+    def __init__(
+        self,
+        api_key: str,
+        model: str,
+        area_map: AreaMap,
+        *,
+        connection_factory: Callable[[], Connection] = _open_openai_connection,
+    ) -> None:
+        super().__init__(
+            api_key,
+            model,
+            area_map,
+            connection_factory=connection_factory,
+            path=_PATH,
+            build_payload=_payload,
+            parse_content=_parse,
+            headers=_headers,
+        )

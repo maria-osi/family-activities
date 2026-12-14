@@ -31,6 +31,7 @@ def find_family_data(
             home_area=account.home_area,
             child_ages=account.child_ages,
             has_llm_key=account.has_llm_key,
+            llm_provider=account.llm_provider,
             registered_on=account.registered_on.isoformat(),
             consents=accounts.find_family_consents(chat_id),
             delivery_count=log.find_confirmed_delivery_count(chat_id),

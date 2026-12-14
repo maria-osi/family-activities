@@ -4,7 +4,8 @@
 
 - catálogo de actividades municipales y de bibliotecas;
 - filtros por fecha, zona, distancia y franja de edad;
-- preguntas en lenguaje natural con intérprete local y Groq opcional;
+- preguntas en lenguaje natural con intérprete local y Groq, OpenAI, Claude o
+  Gemini opcionales;
 - alta multiusuario con consentimientos separados;
 - perfiles, claves cifradas e historial aislados por familia;
 - `/privacidad`, `/perfil`, `/clave` y `/borrar`;
@@ -18,8 +19,10 @@
 - configurar un límite de uso del workspace;
 - decidir y probar el calendario de copias del volumen;
 - comprobar dos familias reales y un redespliegue desde `main`;
-- validar con asesoría el plazo de tres años para datos bloqueados;
-- revisar periódicamente DPA, DPF y subencargados de Railway.
+- revisar con asesoría la base del plazo de tres años si cambia la normativa o
+  la finalidad de conservación;
+- revisar periódicamente los DPA, mecanismos de transferencia y subencargados de
+  Railway y de los proveedores de IA habilitados.
 
 ## Siguientes entregas
 
