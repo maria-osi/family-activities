@@ -1,9 +1,24 @@
-# Mapa de zonas: cada distrito, escrito como lo publica la agenda municipal,
-# con sus barrios. Es el único origen del vocabulario de zonas del bot.
+# Mapa de zonas: los 21 distritos y los 131 barrios administrativos publicados
+# por el Ayuntamiento de Madrid. Incluye algunos nombres vecinales muy usados.
 districts:
-  Arganzuela: []
-  Centro: []
-  Hortaleza:
-    - Sanchinarro
-    - Valdebebas
-  Retiro: []
+  Arganzuela: [Imperial, Acacias, Chopera, Legazpi, Delicias, Palos de la Frontera, Atocha]
+  Barajas: [Alameda de Osuna, Aeropuerto, Casco Histórico de Barajas, Timón, Corralejos]
+  Carabanchel: [Comillas, Opañel, San Isidro, Vista Alegre, Puerta Bonita, Buenavista, Abrantes]
+  Centro: [Palacio, Embajadores, Cortes, Justicia, Universidad, Sol]
+  Chamartín: [El Viso, Prosperidad, Ciudad Jardín, Hispanoamérica, Nueva España, Castilla]
+  Chamberí: [Gaztambide, Arapiles, Trafalgar, Almagro, Ríos Rosas, Vallehermoso]
+  Ciudad Lineal: [Ventas, Pueblo Nuevo, Quintana, La Concepción, San Pascual, San Juan Bautista, Colina, Atalaya, Costillares]
+  Fuencarral-El Pardo: [El Pardo, Fuentelarreina, Peñagrande, Pilar, La Paz, Valverde, Las Tablas, Tres Olivos, Mirasierra, Montecarmelo, El Goloso]
+  Hortaleza: [Palomas, Piovera, Canillas, Pinar del Rey, Apóstol Santiago, Valdefuentes, Sanchinarro, Valdebebas]
+  Latina: [Los Cármenes, Puerta del Ángel, Lucero, Aluche, Campamento, Cuatro Vientos, Águilas]
+  Moncloa-Aravaca: [Casa de Campo, Argüelles, Ciudad Universitaria, Valdezarza, Valdemarín, El Plantío, Aravaca]
+  Moratalaz: [Pavones, Horcajo, Marroquina, Media Legua, Fontarrón, Vinateros]
+  Puente de Vallecas: [Entrevías, San Diego, Palomeras Bajas, Palomeras Sureste, Portazgo, Numancia]
+  Retiro: [Pacífico, Adelfas, Estrella, Ibiza, Los Jerónimos, Niño Jesús]
+  Salamanca: [Recoletos, Goya, Fuente del Berro, Guindalera, Lista, Castellana]
+  San Blas-Canillejas: [Simancas, Hellín, Amposta, Arcos, Rosas, Rejas, Canillejas, El Salvador]
+  Tetuán: [Bellas Vistas, Cuatro Caminos, Castillejos, Almenara, Valdeacederas, Berruguete]
+  Usera: [Orcasitas, Orcasur, San Fermín, Almendrales, Moscardó, Zofío, Pradolongo]
+  Vicálvaro: [Casco Histórico de Vicálvaro, Valdebernardo, Valderrivas, El Cañaveral]
+  Villa de Vallecas: [Casco Histórico de Vallecas, Santa Eugenia, Ensanche de Vallecas]
+  Villaverde: [Villaverde Alto - Casco Histórico de Villaverde, San Cristóbal, Butarque, Los Rosales, Ángeles]

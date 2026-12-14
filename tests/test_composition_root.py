@@ -38,6 +38,7 @@ class Recorder:
         self.stop_at_schedule_start: bool | None = None
         self.updates_started = threading.Event()
         self.sent: list[tuple[int, object]] = []
+        self.descriptions: list[tuple[str, str]] = []
 
     def install(self, monkeypatch: pytest.MonkeyPatch) -> None:
         recorder = self
@@ -60,6 +61,9 @@ class Recorder:
 
             def delete_message(self, chat_id, message_id) -> None:
                 recorder.sent.append((chat_id, ("deleted", message_id)))
+
+            def publish_bot_description(self, description, short_description) -> None:
+                recorder.descriptions.append((description, short_description))
 
         def fake_schedule(deliver, **kwargs) -> None:
             recorder.built.append("schedule")
@@ -119,6 +123,8 @@ def test_main_wiring(recorder: Recorder, tmp_path: Path) -> None:
     assert code == 0
     assert recorder.built.count("schedule") == 1
     assert recorder.sender_token == TOKEN
+    assert len(recorder.descriptions) == 1
+    assert "actividades culturales infantiles" in recorder.descriptions[0][0]
     schedule = recorder.schedule
     assert schedule["send_time"] == time(8, 15)
     assert recorder.stop_at_schedule_start is False
@@ -381,6 +387,28 @@ def test_actions_complete_the_registration_and_erase_it(
     assert actions.find_last_update_id() is None
     actions.save_last_update_id(7)
     assert actions.find_last_update_id() == 7
+
+
+def test_actions_show_the_current_configuration_with_change_buttons(
+    recorder: Recorder, tmp_path: Path
+) -> None:
+    assert root.main(complete(tmp_path)) == 0
+    actions = recorder.updates["actions"]
+    actions.start_registration(CHAT_ID)
+    actions.accept_data_consent(CHAT_ID)
+    actions.choose_area(CHAT_ID, "Centro")
+    actions.choose_ages(CHAT_ID, "3-5")
+    actions.skip_key(CHAT_ID)
+
+    actions.show_configuration(CHAT_ID)
+
+    message = recorder.sent[-1][1]
+    assert "Distrito: Centro" in message.plain_text
+    assert "Edad: 3-5" in message.plain_text
+    assert [button.key for button in message.buttons] == [
+        "change_profile",
+        "change_provider",
+    ]
 
 
 def test_actions_answer_with_the_family_profile(

@@ -4,6 +4,8 @@ from family_culture_bot.application.family_accounts import FamilyConsents
 from family_culture_bot.application.privacy_notice import PrivacyNotice
 from family_culture_bot.application.registration_buttons import (
     AREA_KEY_PREFIX,
+    CHANGE_PROFILE_KEY,
+    CHANGE_PROVIDER_KEY,
     CONSENT_DATA_KEY,
     CONSENT_GROQ_KEY,
     CONSENT_LLM_KEY,
@@ -157,7 +159,8 @@ def compose_registration_finished(
         "Recibirás automáticamente un resumen cada viernes, desde la hora "
         "configurada. También puedes preguntar, por ejemplo: «¿Qué hay este fin "
         "de semana?», «¿Hay algo gratis mañana en Retiro?» o «¿Qué hay para 4 "
-        "años en mi zona?»."
+        "años en mi zona?». Usa /configuracion para consultar o cambiar estos "
+        "ajustes."
     )
     if message_deleted is False:
         text += (
@@ -169,6 +172,31 @@ def compose_registration_finished(
 
 def compose_profile_updated() -> RichMessage:
     return _text("He guardado tu zona y tu franja de edad.")
+
+
+def compose_family_configuration(
+    *,
+    home_area: str | None,
+    child_ages: tuple[AgeBand, ...],
+    provider: LlmProvider | None,
+    has_llm_key: bool,
+) -> RichMessage:
+    provider_name = provider.public_name if provider is not None else "modo local"
+    return RichMessage(
+        (
+            TextSpan(
+                "Tu configuración actual:\n"
+                f"• Distrito: {home_area or 'sin indicar'}\n"
+                f"• Edad: {_format_age_bands(child_ages) or 'sin indicar'}\n"
+                f"• Interpretación: {provider_name}\n"
+                f"• Clave: {'guardada y cifrada' if has_llm_key else 'no configurada'}"
+            ),
+        ),
+        (
+            MessageButton("Cambiar distrito o edades", CHANGE_PROFILE_KEY),
+            MessageButton("Cambiar proveedor de IA", CHANGE_PROVIDER_KEY),
+        ),
+    )
 
 
 def compose_family_cap_reached() -> RichMessage:

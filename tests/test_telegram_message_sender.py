@@ -95,6 +95,21 @@ def test_sends_to_the_chat_given_with_each_message():
     assert sleeps == []
 
 
+def test_publishes_the_long_and_short_bot_descriptions():
+    telegram = FakeTelegram((200, OK), (200, OK))
+
+    make_sender(telegram, []).publish_bot_description("Descripción", "Resumen")
+
+    assert [request["url"] for request in telegram.requests] == [
+        f"/bot{TOKEN}/setMyDescription",
+        f"/bot{TOKEN}/setMyShortDescription",
+    ]
+    assert [json.loads(request["body"]) for request in telegram.requests] == [
+        {"description": "Descripción"},
+        {"short_description": "Resumen"},
+    ]
+
+
 @pytest.mark.parametrize("chat_id", [0, -1, -100123, "42", 4.2, True, None])
 def test_rejects_non_private_chat(chat_id):
     sender = make_sender(FakeTelegram(), [])

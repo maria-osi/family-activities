@@ -81,6 +81,8 @@ class TelegramMessageSender:
             raise ValueError("Falta el token de Telegram.")
         self._send_path = f"/bot{token}/sendMessage"
         self._delete_path = f"/bot{token}/deleteMessage"
+        self._description_path = f"/bot{token}/setMyDescription"
+        self._short_description_path = f"/bot{token}/setMyShortDescription"
         self._connection_factory = connection_factory
         self._sleep = sleep
 
@@ -104,6 +106,13 @@ class TelegramMessageSender:
     def delete_message(self, chat_id: int, message_id: int) -> None:
         _require_private_chat(chat_id)
         self._call(self._delete_path, {"chat_id": chat_id, "message_id": message_id})
+
+    def publish_bot_description(self, description: str, short_description: str) -> None:
+        self._call(self._description_path, {"description": description})
+        self._call(
+            self._short_description_path,
+            {"short_description": short_description},
+        )
 
     def _call(self, path: str, payload: dict[str, object]) -> None:
         body = json.dumps(payload).encode("utf-8")

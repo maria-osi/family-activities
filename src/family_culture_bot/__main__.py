@@ -29,6 +29,9 @@ from family_culture_bot.application.find_family_data import find_family_data
 from family_culture_bot.application.find_last_update_id import find_last_update_id
 from family_culture_bot.application.privacy_notice import find_privacy_notice
 from family_culture_bot.application.profile_defaults import find_profile_defaults
+from family_culture_bot.application.publish_bot_description import (
+    publish_bot_description,
+)
 from family_culture_bot.application.remove_llm_key import remove_llm_key
 from family_culture_bot.application.request_llm_key_change import (
     request_llm_key_change,
@@ -42,8 +45,14 @@ from family_culture_bot.application.send_chat_guide import send_chat_guide
 from family_culture_bot.application.send_pending_registration_step import (
     send_pending_registration_step,
 )
+from family_culture_bot.application.send_weekly_recommendations import (
+    MessageDeliveryError,
+)
 from family_culture_bot.application.send_weekly_to_families import (
     send_weekly_to_families,
+)
+from family_culture_bot.application.show_family_configuration import (
+    show_family_configuration,
 )
 from family_culture_bot.application.skip_llm_key import skip_llm_key
 from family_culture_bot.application.start_family_registration import (
@@ -195,6 +204,10 @@ def main(environ: Mapping[str, str] | None = None) -> int:
     log = SqliteDeliveryLog(database)
     source = CombinedActivitySource((MadridActivitySource(), madrid_libraries_source()))
     sender = TelegramMessageSender(token, sleep=time.sleep)
+    try:
+        publish_bot_description(sender)
+    except MessageDeliveryError:
+        return _fail(_UNEXPECTED_FAILURE, _FAILURE_EXIT)
     interpreter_factory = ProviderQueryInterpreterFactory(
         groq_model=_read_variable(environ, _GROQ_MODEL) or DEFAULT_GROQ_MODEL,
         openai_model=_read_variable(environ, _OPENAI_MODEL) or DEFAULT_OPENAI_MODEL,
@@ -275,6 +288,9 @@ def main(environ: Mapping[str, str] | None = None) -> int:
         ),
         show_privacy=lambda chat_id: find_family_data(
             chat_id, accounts=accounts, log=log, notice=notice, sender=sender
+        ),
+        show_configuration=lambda chat_id: show_family_configuration(
+            chat_id, accounts=accounts, sender=sender
         ),
         repeat_step=lambda chat_id: _repeat_pending_step(chat_id, **step_context),
         answer_question=lambda chat_id, question: answer_family_question(

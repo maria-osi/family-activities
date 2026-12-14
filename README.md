@@ -59,6 +59,7 @@ puede preguntar en lenguaje natural y recibe el resumen semanal cada viernes.
 Comandos principales:
 
 - `/privacidad`: muestra la información completa y los datos guardados.
+- `/configuracion`: muestra distrito, edades y proveedor, y permite cambiarlos.
 - `/perfil`: sustituye distrito y franja de edad.
 - `/clave`: cambia o elimina el proveedor y la clave de IA.
 - `/borrar`: retira los consentimientos y suprime los datos de uso.
