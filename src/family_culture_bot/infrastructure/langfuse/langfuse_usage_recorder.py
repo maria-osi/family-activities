@@ -1,8 +1,8 @@
 import base64
 import json
 import logging
+import secrets
 import threading
-import uuid
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from http.client import HTTPException, HTTPSConnection
@@ -13,9 +13,21 @@ from family_culture_bot.infrastructure.interpreter.http_query_interpreter import
     Connection,
 )
 
-_PATH = "/api/public/ingestion"
+_PATH = "/api/public/otel/v1/traces"
+_INGESTION_VERSION = "4"
+_SPAN_NAME = "interpret_activity_question"
 _TIMEOUT_SECONDS = 3
 _LOGGER = logging.getLogger(__name__)
+
+
+def _nanoseconds(moment: datetime) -> int:
+    return int(moment.timestamp() * 1_000_000) * 1_000
+
+
+def _value(value: str | int) -> dict[str, str]:
+    if isinstance(value, int):
+        return {"intValue": str(value)}
+    return {"stringValue": value}
 
 
 def _start_thread(work: Callable[[], None]) -> None:
@@ -44,6 +56,7 @@ class LangfuseUsageRecorder:
         self._headers = {
             "Authorization": "Basic " + base64.b64encode(credentials).decode(),
             "Content-Type": "application/json",
+            "x-langfuse-ingestion-version": _INGESTION_VERSION,
         }
         hostname = parsed.hostname
         self._connection_factory = connection_factory or (
@@ -55,14 +68,14 @@ class LangfuseUsageRecorder:
         self._now = now
 
     def record_llm_usage(self, usage: LlmUsage) -> None:
-        body = json.dumps(self._batch(usage)).encode("utf-8")
+        body = json.dumps(self._payload(usage)).encode("utf-8")
         self._submit(lambda: self._send(body))
 
-    def _batch(self, usage: LlmUsage) -> dict[str, object]:
+    def _payload(self, usage: LlmUsage) -> dict[str, object]:
+        """Un span OTLP/HTTP JSON de tipo generation; Langfuse ya no acepta /ingestion."""
         end = self._now()
         start = end - timedelta(milliseconds=usage.latency_ms)
-        trace_id = str(uuid.uuid4())
-        details = {
+        usage_details = {
             key: value
             for key, value in (
                 ("input", usage.input_tokens),
@@ -70,32 +83,49 @@ class LangfuseUsageRecorder:
             )
             if value is not None
         }
-        generation: dict[str, object] = {
-            "id": str(uuid.uuid4()),
-            "traceId": trace_id,
-            "name": "interpret_activity_question",
-            "model": usage.model,
-            "startTime": start.isoformat(),
-            "endTime": end.isoformat(),
-            "level": "DEFAULT" if usage.succeeded else "ERROR",
-            "metadata": {"provider": usage.provider.value},
+        attributes: dict[str, str | int] = {
+            "langfuse.trace.name": _SPAN_NAME,
+            "langfuse.observation.type": "generation",
+            "langfuse.observation.model.name": usage.model,
+            "langfuse.observation.metadata.provider": usage.provider.value,
+            "gen_ai.request.model": usage.model,
         }
-        if details:
-            generation["usageDetails"] = details
+        if usage_details:
+            attributes["langfuse.observation.usage_details"] = json.dumps(usage_details)
+        if usage.input_tokens is not None:
+            attributes["gen_ai.usage.input_tokens"] = usage.input_tokens
+        if usage.output_tokens is not None:
+            attributes["gen_ai.usage.output_tokens"] = usage.output_tokens
+        if not usage.succeeded:
+            attributes["langfuse.observation.level"] = "ERROR"
+        span = {
+            "traceId": secrets.token_hex(16),
+            "spanId": secrets.token_hex(8),
+            "name": _SPAN_NAME,
+            "kind": 1,
+            "startTimeUnixNano": str(_nanoseconds(start)),
+            "endTimeUnixNano": str(_nanoseconds(end)),
+            "attributes": [
+                {"key": key, "value": _value(value)}
+                for key, value in attributes.items()
+            ],
+            "status": {"code": 1 if usage.succeeded else 2},
+        }
         return {
-            "batch": [
+            "resourceSpans": [
                 {
-                    "id": str(uuid.uuid4()),
-                    "type": "trace-create",
-                    "timestamp": start.isoformat(),
-                    "body": {"id": trace_id, "name": "interpret_activity_question"},
-                },
-                {
-                    "id": str(uuid.uuid4()),
-                    "type": "generation-create",
-                    "timestamp": end.isoformat(),
-                    "body": generation,
-                },
+                    "resource": {
+                        "attributes": [
+                            {
+                                "key": "service.name",
+                                "value": {"stringValue": "family-culture-bot"},
+                            }
+                        ]
+                    },
+                    "scopeSpans": [
+                        {"scope": {"name": "family-culture-bot"}, "spans": [span]}
+                    ],
+                }
             ]
         }
 
