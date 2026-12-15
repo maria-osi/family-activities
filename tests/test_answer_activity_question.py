@@ -19,6 +19,7 @@ from family_culture_bot.application.answer_activity_question import (
 )
 from family_culture_bot.application.compose_chat_answer import (
     AI_INTERPRETATION_NOTICE,
+    AI_UNAVAILABLE_NOTICE,
 )
 from family_culture_bot.application.find_cultural_activities import (
     ActivitySearchResult,
@@ -699,3 +700,28 @@ def test_categorised_provider_failure_falls_back_and_logs_category(
     assert [record.getMessage() for record in caplog.records] == [
         f"event=query_interpreter_failed failure={error.failure.value}"
     ]
+
+
+def test_failed_fallback_adds_a_subtle_notice() -> None:
+    kind, sender, _ = ask_with_fallback(
+        ClarificationRequest(ClarificationTopic.DATE),
+        CategorisedFailingInterpreter(
+            QueryInterpreterError(failure=QueryInterpreterFailure.QUOTA)
+        ),
+        Source(ActivitySearchResult((), 0)),
+    )
+
+    assert kind is ChatAnswerKind.DATE_CLARIFICATION
+    assert AI_UNAVAILABLE_NOTICE in sender.messages[0].plain_text
+
+
+def test_rejected_key_does_not_add_the_unavailable_notice() -> None:
+    _, sender, _ = ask_with_fallback(
+        ClarificationRequest(ClarificationTopic.DATE),
+        CategorisedFailingInterpreter(
+            QueryInterpreterError(failure=QueryInterpreterFailure.REJECTED_KEY)
+        ),
+        Source(ActivitySearchResult((), 0)),
+    )
+
+    assert AI_UNAVAILABLE_NOTICE not in sender.messages[0].plain_text

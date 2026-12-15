@@ -20,6 +20,7 @@ from family_culture_bot.application.rich_message import (
     TextSpan,
 )
 
+AI_UNAVAILABLE_NOTICE = "🤖 La IA no ha respondido esta vez."
 AI_INTERPRETATION_NOTICE = (
     "🤖 Esta pregunta la he interpretado con un modelo de IA. "
     "Las actividades salen de las agendas municipales."
@@ -124,12 +125,15 @@ def compose_activity_answer(
     *,
     partial_failure: bool = False,
     ai_interpreted: bool = False,
+    ai_unavailable: bool = False,
 ) -> RichMessage:
     notice = (
         (TextSpan("\n\n" + PARTIAL_FAILURE_NOTICE),)
         if partial_failure and kind is not ChatAnswerKind.SOURCE_FAILURE
         else ()
     )
+    if ai_unavailable:
+        notice += (TextSpan("\n\n" + AI_UNAVAILABLE_NOTICE),)
     if ai_interpreted:
         notice += (TextSpan("\n\n" + AI_INTERPRETATION_NOTICE),)
     if kind is not ChatAnswerKind.ACTIVITIES:
