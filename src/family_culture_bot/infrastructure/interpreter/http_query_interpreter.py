@@ -33,18 +33,21 @@ MAX_OUTPUT_TOKENS = 512
 MAX_QUESTION_CHARS = 300
 MAX_FIELD_CHARS = 100
 
-INSTRUCTIONS = (
-    "Extrae de una pregunta sobre actividades infantiles, que puede estar escrita "
-    "en cualquier idioma, la zona y la fecha que menciona. Devuelve solo JSON con las claves area y date_phrase. "
-    "area: solo el nombre del lugar (barrio o distrito), tal como lo escribe la "
-    "pregunta, sin «en», «por», «cerca de» ni «zona de»; si la pregunta se "
-    "refiere a la zona de quien pregunta, escribe «mi zona»; si no nombra ningún "
-    "lugar, null. Palabras como «familia», «casa», «bici», «metro», «coche», "
-    "«autobús», «tren», «grupo», «inglés», «español», «directo» o «aquí» no son "
-    "una zona: en ese caso area es null. "
+_PLACE_RULES = (
+    "area: el lugar de la pregunta. Si es un barrio o distrito, escríbelo tal como "
+    "lo escribe la pregunta, sin «en», «por», «cerca de» ni «zona de». Si es una "
+    "calle, plaza, parque, monumento, museo, estación u otro sitio concreto de "
+    "Madrid, escribe el distrito donde está, elegido solo de esta lista: {districts}. "
+    "Si no sabes en cuál está, escribe el nombre tal como lo escribe la pregunta. "
+    "Si la pregunta se refiere a la zona de quien pregunta, escribe «mi zona»; si "
+    "no nombra ningún lugar, null. Palabras como «familia», «casa», «bici», "
+    "«metro», «coche», «autobús», «tren», «grupo», «inglés», «español», «directo» "
+    "o «aquí» no son una zona: en ese caso area es null. "
+)
+_DATE_RULES = (
     "date_phrase: reescribe la fecha siempre en español con una de estas formas: «hoy», «mañana», "
     "«pasado mañana», «esta tarde», «mañana por la tarde», «este sábado» (o "
-    "cualquier día de la semana), «próximo sábado» o «el sábado que viene» (o "
+    "cualquier día de la semana; «el domingo» a secas es «este domingo»), «próximo sábado» o «el sábado que viene» (o "
     "cualquier día de la semana), «en N días» o «dentro de N días» (N de 1 a "
     "60), «en una semana» o «en N semanas» (N de 1 a 8), «los próximos N días» "
     "(N de 1 a 60), «este fin de semana», «el fin de semana que viene», «esta "
@@ -54,6 +57,18 @@ INSTRUCTIONS = (
     "diciembre al 3 de enero». Si la pregunta no contiene una fecha o no encaja "
     "en estas formas, null. No inventes datos que la pregunta no diga."
 )
+
+
+def build_instructions(district_names: tuple[str, ...]) -> str:
+    """Compone las instrucciones con los distritos del mapa de zonas."""
+    return (
+        "Extrae de una pregunta sobre actividades infantiles, que puede estar "
+        "escrita en cualquier idioma, la zona y la fecha que menciona. Devuelve "
+        "solo JSON con las claves area y date_phrase. "
+        + _PLACE_RULES.format(districts=", ".join(district_names))
+        + _DATE_RULES
+    )
+
 
 JSON_SCHEMA: dict[str, object] = {
     "type": "object",
@@ -115,7 +130,7 @@ class HttpQueryInterpreter:
         connection_factory: Callable[[], Connection],
         usage_reporter: LlmUsageReporter,
         path: str,
-        build_payload: Callable[[str, str], dict[str, object]],
+        build_payload: Callable[[str, str, str], dict[str, object]],
         parse_content: Callable[[bytes], object],
         headers: Callable[[str], dict[str, str]],
         rejected_statuses: frozenset[int] = frozenset(
@@ -133,6 +148,7 @@ class HttpQueryInterpreter:
         self._usage_reporter = usage_reporter
         self._path = path
         self._build_payload = build_payload
+        self._instructions = build_instructions(area_map.find_district_names())
         self._parse_content = parse_content
         self._headers = headers
         self._rejected_statuses = rejected_statuses
@@ -145,7 +161,9 @@ class HttpQueryInterpreter:
             raise QueryInterpreterError(
                 failure=QueryInterpreterFailure.QUESTION_TOO_LONG
             )
-        body = json.dumps(self._build_payload(self._model, text)).encode("utf-8")
+        body = json.dumps(
+            self._build_payload(self._model, self._instructions, text)
+        ).encode("utf-8")
         fields = self._request_fields(body)
         result = interpret_activity_question_phrases(
             text,

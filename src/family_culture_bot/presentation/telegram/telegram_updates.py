@@ -318,6 +318,8 @@ def _dispatch_message(
         actions.request_key_change(chat_id)
     elif command == "/perfil":
         actions.restart_profile(chat_id)
+    elif command in ("/help", "/ayuda", "/start"):
+        actions.send_guide(chat_id, ChatGuide.HELP)
     elif command is None and is_show_plan_request(text):
         actions.show_plan(chat_id)
     elif command is None and is_clear_plan_request(text):

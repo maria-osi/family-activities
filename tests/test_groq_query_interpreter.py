@@ -202,7 +202,10 @@ def test_home_area_stays_out_of_request() -> None:
     result = interpret(network, "¿Qué hay hoy en mi zona?", home_area="Retiro")
 
     assert result == InterpretedActivityQuestion(MONDAY, MONDAY, "Retiro")
-    assert "Retiro" not in json.dumps(network.body, ensure_ascii=False)
+    # «Retiro» está en la lista de distritos de las instrucciones; el mensaje
+    # del usuario no lleva la zona del perfil.
+    user = [m for m in network.body["messages"] if m["role"] == "user"]
+    assert user == [{"role": "user", "content": "¿Qué hay hoy en mi zona?"}]
 
 
 def test_request_schema_is_strict_and_closed() -> None:
@@ -385,7 +388,7 @@ def test_zone_outside_the_map_asks_area_without_error() -> None:
 
 
 def test_zone_not_named_in_the_question_asks_area() -> None:
-    result = interpret(Network(fields("Retiro", "hoy")), "¿Qué hay hoy?")
+    result = interpret(Network(fields("Narnia", "hoy")), "¿Qué hay hoy?")
 
     assert result == ClarificationRequest(ClarificationTopic.AREA)
 

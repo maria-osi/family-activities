@@ -18,6 +18,9 @@ from family_culture_bot.domain.interpret_activity_question import (
     interpret_activity_question_phrases,
 )
 from family_culture_bot.domain.llm_provider import LlmProvider
+from family_culture_bot.infrastructure.interpreter.http_query_interpreter import (
+    build_instructions,
+)
 from family_culture_bot.infrastructure.interpreter.llm_usage_reporter import (
     LlmUsageReporter,
     read_token_counts,
@@ -43,28 +46,6 @@ _MAX_COMPLETION_TOKENS = 512
 _REASONING_MODEL_PREFIX = "openai/gpt-oss"
 _REASONING_EFFORT = "low"
 _FIELDS = frozenset({"area", "date_phrase"})
-
-_INSTRUCTIONS = (
-    "Extrae de una pregunta sobre actividades infantiles, que puede estar escrita "
-    "en cualquier idioma, la zona y la fecha que menciona. Devuelve solo JSON con las claves area y date_phrase. "
-    "area: solo el nombre del lugar (barrio o distrito), tal como lo escribe la "
-    "pregunta, sin «en», «por», «cerca de» ni «zona de»; si la pregunta se "
-    "refiere a la zona de quien pregunta, escribe «mi zona»; si no nombra ningún "
-    "lugar, null. Palabras como «familia», «casa», «bici», «metro», «coche», "
-    "«autobús», «tren», «grupo», «inglés», «español», «directo» o «aquí» no son "
-    "una zona: en ese caso area es null. "
-    "date_phrase: reescribe la fecha siempre en español con una de estas formas: «hoy», «mañana», "
-    "«pasado mañana», «esta tarde», «mañana por la tarde», «este sábado» (o "
-    "cualquier día de la semana), «próximo sábado» o «el sábado que viene» (o "
-    "cualquier día de la semana), «en N días» o «dentro de N días» (N de 1 a "
-    "60), «en una semana» o «en N semanas» (N de 1 a 8), «los próximos N días» "
-    "(N de 1 a 60), «este fin de semana», «el fin de semana que viene», «esta "
-    "semana», «semana que viene», «este mes», «el mes que viene», un mes como "
-    "«en enero» o «en enero de 2027», una fecha «d/m», «d/m/aaaa» o «15 de "
-    "diciembre», o un rango como «del 20 al 22 de diciembre» o «del 28 de "
-    "diciembre al 3 de enero». Si la pregunta no contiene una fecha o no encaja "
-    "en estas formas, null. No inventes datos que la pregunta no diga."
-)
 
 _RESPONSE_FORMAT: dict[str, object] = {
     "type": "json_schema",
@@ -145,6 +126,7 @@ class GroqQueryInterpreter:
         self._api_key = api_key.strip()
         self._model = model.strip()
         self._area_map = area_map
+        self._instructions = build_instructions(area_map.find_district_names())
         self._connection_factory = connection_factory
         self._usage_reporter = LlmUsageReporter(
             LlmProvider.GROQ,
@@ -166,7 +148,7 @@ class GroqQueryInterpreter:
         payload: dict[str, object] = {
             "model": self._model,
             "messages": [
-                {"role": "system", "content": _INSTRUCTIONS},
+                {"role": "system", "content": self._instructions},
                 {"role": "user", "content": text},
             ],
             "response_format": _RESPONSE_FORMAT,

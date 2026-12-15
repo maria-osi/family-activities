@@ -84,7 +84,8 @@ _HELP_SPANS = (
     TextSpan("💡 Cómo preguntar", bold=True),
     TextSpan(
         "\n¡Pregúntame por planes culturales para peques con una fecha "
-        "y, si quieres, una zona (distrito o barrio)! 🎭 Sin zona busco en todas. "
+        "y, si quieres, una zona: distrito, barrio o un sitio como «Gran Vía» "
+        "o «el Retiro»! 🎭 Sin zona busco en todas. "
         "«mi zona» y «mi barrio» buscan en la zona de tu perfil 🏠"
         "\n\n📅 Fechas que entiendo:"
         "\n• relativas: hoy, mañana, pasado mañana, en dos días, "
