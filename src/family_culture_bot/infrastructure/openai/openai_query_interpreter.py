@@ -9,6 +9,7 @@ from family_culture_bot.domain.llm_provider import LlmProvider
 from family_culture_bot.infrastructure.interpreter.http_query_interpreter import (
     INSTRUCTIONS,
     JSON_SCHEMA,
+    MAX_OUTPUT_TOKENS,
     TIMEOUT_SECONDS,
     Connection,
     HttpQueryInterpreter,
@@ -43,6 +44,7 @@ def _payload(model: str, question: str) -> dict[str, object]:
             },
         },
         "temperature": 0,
+        "max_completion_tokens": MAX_OUTPUT_TOKENS,
     }
 
 

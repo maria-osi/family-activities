@@ -8,6 +8,7 @@ from family_culture_bot.domain.activity_question import AreaMap
 from family_culture_bot.domain.llm_provider import LlmProvider
 from family_culture_bot.infrastructure.interpreter.http_query_interpreter import (
     INSTRUCTIONS,
+    MAX_OUTPUT_TOKENS,
     TIMEOUT_SECONDS,
     Connection,
     HttpQueryInterpreter,
@@ -29,7 +30,7 @@ def _open_claude_connection() -> Connection:
 def _payload(model: str, question: str) -> dict[str, object]:
     return {
         "model": model,
-        "max_tokens": 200,
+        "max_tokens": MAX_OUTPUT_TOKENS,
         "system": INSTRUCTIONS,
         "messages": [{"role": "user", "content": question}],
         "temperature": 0,

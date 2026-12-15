@@ -25,6 +25,9 @@ from family_culture_bot.infrastructure.interpreter.local_query_interpreter impor
 TIMEOUT_SECONDS = 10
 MAX_RESPONSE_BYTES = 64 * 1024
 MAX_ATTEMPTS = 2
+# Tope de tokens de salida: el JSON de respuesta ocupa unos 30 tokens. Acotarlo
+# limita el gasto si una pregunta intenta provocar una respuesta larga.
+MAX_OUTPUT_TOKENS = 200
 MAX_QUESTION_CHARS = 300
 MAX_FIELD_CHARS = 100
 

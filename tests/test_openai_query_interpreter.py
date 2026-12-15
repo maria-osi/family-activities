@@ -42,6 +42,7 @@ def test_openai_request_and_response_are_normalized() -> None:
     assert headers["Authorization"] == f"Bearer {API_KEY}"
     assert API_KEY.encode() not in body
     assert network.body["model"] == MODEL
+    assert network.body["max_completion_tokens"] == 200
     assert network.body["response_format"]["json_schema"]["strict"] is True
     assert network.connections[0].closed
 

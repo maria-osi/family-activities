@@ -35,6 +35,13 @@ _MAX_RESPONSE_BYTES = 64 * 1024
 _MAX_ATTEMPTS = 2
 _MAX_QUESTION_CHARS = 300
 _MAX_FIELD_CHARS = 100
+# gpt-oss razona antes de responder y esos tokens cuentan en el tope: con 200 el
+# JSON podría cortarse. 512 sigue siendo unas 17 veces la respuesta esperada.
+_MAX_COMPLETION_TOKENS = 512
+# Con esfuerzo por defecto, gpt-oss gasta casi los 512 tokens razonando y Groq
+# responde 400 json_validate_failed. Otros modelos no aceptan el parámetro.
+_REASONING_MODEL_PREFIX = "openai/gpt-oss"
+_REASONING_EFFORT = "low"
 _FIELDS = frozenset({"area", "date_phrase"})
 
 _INSTRUCTIONS = (
@@ -156,17 +163,19 @@ class GroqQueryInterpreter:
             raise QueryInterpreterError(
                 failure=QueryInterpreterFailure.QUESTION_TOO_LONG
             )
-        body = json.dumps(
-            {
-                "model": self._model,
-                "messages": [
-                    {"role": "system", "content": _INSTRUCTIONS},
-                    {"role": "user", "content": text},
-                ],
-                "response_format": _RESPONSE_FORMAT,
-                "temperature": 0,
-            }
-        ).encode("utf-8")
+        payload: dict[str, object] = {
+            "model": self._model,
+            "messages": [
+                {"role": "system", "content": _INSTRUCTIONS},
+                {"role": "user", "content": text},
+            ],
+            "response_format": _RESPONSE_FORMAT,
+            "temperature": 0,
+            "max_completion_tokens": _MAX_COMPLETION_TOKENS,
+        }
+        if self._model.startswith(_REASONING_MODEL_PREFIX):
+            payload["reasoning_effort"] = _REASONING_EFFORT
+        body = json.dumps(payload).encode("utf-8")
         fields = self._request_fields(body)
         result = interpret_activity_question_phrases(
             text,
