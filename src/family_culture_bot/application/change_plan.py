@@ -62,12 +62,20 @@ def add_activity_to_plan(
         source_url=found.source_url,
     )
     added = plans.save_planned_activity(chat_id, planned)
-    message = (
-        "✅ ¡Añadida a tu agenda!"
-        if added
-        else "👌 Esa actividad ya estaba en tu agenda."
+    if not added:
+        sender.send_message(
+            chat_id,
+            RichMessage((TextSpan("👌 Esa actividad ya estaba en tu agenda."),)),
+        )
+        return
+    sender.send_message(
+        chat_id,
+        compose_plan(
+            plans.find_planned_activities(chat_id),
+            confirmation="✅ ¡Añadida a tu agenda!",
+            highlight=planned.fingerprint,
+        ),
     )
-    sender.send_message(chat_id, RichMessage((TextSpan(message),)))
 
 
 def remove_activity_from_plan(
