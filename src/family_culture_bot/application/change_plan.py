@@ -28,7 +28,13 @@ def add_activity_to_plan(
     except ActivitySourceError:
         sender.send_message(
             chat_id,
-            RichMessage((TextSpan("No puedo añadirla ahora. Inténtalo de nuevo."),)),
+            RichMessage(
+                (
+                    TextSpan(
+                        "😕 Ahora no puedo añadirla. Inténtalo de nuevo en un momento."
+                    ),
+                )
+            ),
         )
         return
     found = next(
@@ -43,7 +49,7 @@ def add_activity_to_plan(
     if found is None:
         sender.send_message(
             chat_id,
-            RichMessage((TextSpan("Esa actividad ya no está disponible."),)),
+            RichMessage((TextSpan("🤷 Esa actividad ya no está disponible."),)),
         )
         return
     planned = PlannedActivity(
@@ -57,7 +63,9 @@ def add_activity_to_plan(
     )
     added = plans.save_planned_activity(chat_id, planned)
     message = (
-        "✅ Añadida a tu agenda." if added else "Esa actividad ya estaba en tu agenda."
+        "✅ ¡Añadida a tu agenda!"
+        if added
+        else "👌 Esa actividad ya estaba en tu agenda."
     )
     sender.send_message(chat_id, RichMessage((TextSpan(message),)))
 
@@ -71,7 +79,7 @@ def remove_activity_from_plan(
 ) -> None:
     removed = plans.remove_planned_activity(chat_id, reference)
     confirmation = (
-        "✅ Actividad eliminada." if removed else "La actividad ya no estaba."
+        "✅ Actividad eliminada." if removed else "👌 La actividad ya no estaba."
     )
     sender.send_message(
         chat_id,
@@ -83,4 +91,4 @@ def clear_plan(
     chat_id: int, *, plans: PlannedActivities, sender: MessageSender
 ) -> None:
     plans.clear_planned_activities(chat_id)
-    sender.send_message(chat_id, compose_plan((), confirmation="✅ Agenda vaciada."))
+    sender.send_message(chat_id, compose_plan((), confirmation="✅ ¡Agenda vaciada!"))

@@ -1,14 +1,15 @@
 from typing import Protocol
 
 BOT_DESCRIPTION = (
-    "Encuentra actividades culturales infantiles publicadas en las agendas "
-    "municipales de Madrid. Tras configurar el distrito y las edades, recibirás "
-    "un resumen semanal y podrás preguntar por una fecha y, si quieres, por un "
-    "distrito o barrio. Por ejemplo: «¿Qué hay este sábado en Retiro?». "
-    "El bot no guarda el texto de tus preguntas."
+    "👋 ¡Hola! Te ayudo a encontrar planes culturales para peques en las "
+    "agendas municipales de Madrid 🎭\n"
+    "Configura tu distrito y las edades y recibirás un resumen cada semana 📅 "
+    "También puedes preguntarme, por ejemplo: «¿Qué hay este sábado en Retiro?» 🔎\n"
+    "Uso IA para entender algunas preguntas, solo si tú la activas 🤖 "
+    "No guardo el texto de lo que me escribes 🔒"
 )
 BOT_SHORT_DESCRIPTION = (
-    "Actividades culturales infantiles de las agendas municipales de Madrid."
+    "🎭 Planes culturales para peques en las agendas municipales de Madrid."
 )
 
 

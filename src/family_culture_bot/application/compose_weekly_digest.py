@@ -19,14 +19,14 @@ from family_culture_bot.application.rich_message import RichMessage, TextSpan
 from family_culture_bot.domain.weekly_delivery import find_delivery_window
 
 _FIXED_TEXTS = {
-    "NO_MATCHES": "Estos días no hay actividades que coincidan con tu búsqueda.",
+    "NO_MATCHES": "🤷 Estos días no hay actividades que encajen con tu búsqueda.",
     "NOTHING_NEW": (
-        "Estos días no hay novedades: ya te envié todas las actividades que encajan."
+        "😌 Estos días no hay novedades: ya te envié todas las actividades que encajan."
     ),
-    "EMPTY_AGENDA": "La agenda cultural no tiene actividades publicadas por ahora.",
+    "EMPTY_AGENDA": "📭 La agenda cultural no tiene actividades publicadas por ahora.",
     "SOURCE_FAILURE": (
-        "No he podido consultar la agenda cultural esta semana. "
-        "Volveré a intentarlo la próxima semana."
+        "😕 No he podido consultar la agenda cultural esta semana. "
+        "¡Lo vuelvo a intentar la próxima!"
     ),
 }
 

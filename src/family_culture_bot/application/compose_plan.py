@@ -16,7 +16,7 @@ def compose_plan(
     activities: tuple[PlannedActivity, ...], *, confirmation: str | None = None
 ) -> RichMessage:
     if not activities:
-        text = "Tu agenda está vacía. Añade una actividad desde los resultados."
+        text = "🗓 Tu agenda está vacía. ¡Añade alguna actividad desde los resultados!"
         if confirmation is not None:
             text = f"{confirmation}\n\n{text}"
         return RichMessage((TextSpan(text),))

@@ -277,7 +277,7 @@ def test_digest_warns_when_a_source_failed() -> None:
 
     assert digest.included == (ACTIVITY,)
     assert digest.text.endswith("puede faltar alguna actividad.")
-    assert "Aviso" in digest.text
+    assert "Ojo" in digest.text
 
 
 def test_fixed_digests_also_carry_the_warning() -> None:
@@ -285,7 +285,7 @@ def test_fixed_digests_also_carry_the_warning() -> None:
         WeeklyDigestKind.NO_MATCHES, (), FRIDAY, partial_failure=True
     )
 
-    assert "Aviso" in digest.text
+    assert "Ojo" in digest.text
 
 
 def test_total_source_failure_has_no_extra_warning() -> None:
@@ -293,7 +293,7 @@ def test_total_source_failure_has_no_extra_warning() -> None:
         WeeklyDigestKind.SOURCE_FAILURE, (), FRIDAY, partial_failure=True
     )
 
-    assert "Aviso" not in digest.text
+    assert "Ojo" not in digest.text
 
 
 def test_warning_never_pushes_the_digest_over_the_limit() -> None:
@@ -304,4 +304,4 @@ def test_warning_never_pushes_the_digest_over_the_limit() -> None:
     )
 
     assert measure_length(digest.text) <= TELEGRAM_MESSAGE_LIMIT
-    assert "Aviso" in digest.text
+    assert "Ojo" in digest.text

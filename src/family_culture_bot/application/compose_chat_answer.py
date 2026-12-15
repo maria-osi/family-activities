@@ -21,7 +21,7 @@ from family_culture_bot.application.rich_message import (
 )
 
 AI_INTERPRETATION_NOTICE = (
-    "Esta pregunta se ha interpretado con un modelo de IA. "
+    "🤖 Esta pregunta la he interpretado con un modelo de IA. "
     "Las actividades salen de las agendas municipales."
 )
 
@@ -45,47 +45,47 @@ class ChatGuide(Enum):
 
 _ANSWER_TEXTS = {
     ChatAnswerKind.NO_MATCHES: (
-        "No hay actividades que coincidan con tu búsqueda en esas fechas."
+        "🤷 No he encontrado actividades que encajen con tu búsqueda en esas fechas. ¡Prueba con otro día!"
     ),
     ChatAnswerKind.EMPTY_AGENDA: (
-        "La agenda cultural no tiene actividades publicadas por ahora."
+        "📭 La agenda cultural no tiene actividades publicadas por ahora. ¡Vuelve a mirar pronto!"
     ),
     ChatAnswerKind.SOURCE_FAILURE: (
-        "No he podido consultar la agenda cultural. Inténtalo de nuevo más tarde."
+        "😕 No he podido consultar la agenda cultural. Inténtalo de nuevo en un rato."
     ),
     ChatAnswerKind.AREA_CLARIFICATION: (
-        "No he entendido la zona o hay más de una posible. "
-        "Indica un solo distrito o barrio, por ejemplo «en [zona]», "
-        "o quita la zona para buscar en todas."
+        "🤔 No he entendido la zona o hay más de una posible. "
+        "Dime un solo distrito o barrio, por ejemplo «en [zona]», "
+        "o quita la zona y busco en todas 🗺️"
     ),
     ChatAnswerKind.DATE_CLARIFICATION: (
-        "Necesito una fecha concreta y que no haya pasado. "
-        "Escribe «hoy», «mañana», «este sábado», «próximo domingo», "
+        "📅 Necesito una fecha concreta y que no haya pasado. "
+        "Prueba con «hoy», «mañana», «este sábado», «próximo domingo», "
         "«este finde», «esta semana», «la semana que viene», "
         "«pasado mañana», «en dos días», «el 15 de diciembre» "
         "o una fecha como 15/12."
     ),
     ChatAnswerKind.HOME_AREA_CLARIFICATION: (
-        "Tu perfil no tiene zona de residencia, así que no sé cuál es tu zona. "
-        "Nombra un distrito o barrio, por ejemplo «en [zona]»."
+        "🏠 Tu perfil no tiene zona de residencia, así que no sé cuál es la tuya. "
+        "Nómbrame un distrito o barrio, por ejemplo «en [zona]»."
     ),
 }
 
 _GUIDE_TEXTS = {
-    ChatGuide.TEXT_ONLY: "Solo entiendo mensajes de texto.",
-    ChatGuide.TOO_LONG: "Tu pregunta es demasiado larga. Escríbela más corta.",
+    ChatGuide.TEXT_ONLY: "✏️ Por ahora solo entiendo mensajes de texto.",
+    ChatGuide.TOO_LONG: "✂️ Tu pregunta es demasiado larga. ¿Me la cuentas más cortita?",
     ChatGuide.RATE_LIMITED: (
-        "Estás escribiendo muy rápido. Espera un minuto antes de volver a preguntar."
+        "⏳ ¡Vas muy rápido! Espera un minuto antes de volver a preguntar."
     ),
 }
 
 _HELP_SPANS = (
-    TextSpan("Cómo preguntar", bold=True),
+    TextSpan("💡 Cómo preguntar", bold=True),
     TextSpan(
-        "\nPregúntame por actividades culturales infantiles con una fecha "
-        "y, si quieres, una zona (distrito o barrio). Sin zona busco en todas. "
-        "«mi zona» y «mi barrio» buscan en la zona de tu perfil."
-        "\n\nFechas admitidas:"
+        "\n¡Pregúntame por planes culturales para peques con una fecha "
+        "y, si quieres, una zona (distrito o barrio)! 🎭 Sin zona busco en todas. "
+        "«mi zona» y «mi barrio» buscan en la zona de tu perfil 🏠"
+        "\n\n📅 Fechas que entiendo:"
         "\n• relativas: hoy, mañana, pasado mañana, en dos días, "
         "los próximos días"
         "\n• días de la semana: el sábado, este sábado, próximo domingo"
@@ -94,9 +94,9 @@ _HELP_SPANS = (
         "\n• fechas con mes: el 15 de diciembre, el 15, 15/12 o 15/12/2026"
         "\n• rangos: del 20 al 22 de diciembre, del 20/12 al 22/12"
         "\n• meses: este mes, el mes que viene, en enero"
-        "\n\nEjemplos:"
+        "\n\n✨ Ejemplos:"
         + "".join(f"\n• {example.question}" for example in CHAT_EXAMPLES)
-        + "\n\nSolo respondo en este chat y no guardo tus preguntas."
+        + "\n\n🔒 Solo respondo en este chat y no guardo tus preguntas."
     ),
 )
 _HELP_BUTTONS = tuple(

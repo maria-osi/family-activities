@@ -71,7 +71,7 @@ def test_add_duplicate_remove_and_clear_plan() -> None:
     add_activity_to_plan(CHAT, reference, source=Source(), plans=plans, sender=sender)
 
     assert len(plans.activities) == 1
-    assert sender.messages[0].plain_text == "✅ Añadida a tu agenda."
+    assert sender.messages[0].plain_text == "✅ ¡Añadida a tu agenda!"
     assert "ya estaba" in sender.messages[1].plain_text
 
     remove_activity_from_plan(CHAT, reference, plans=plans, sender=sender)
@@ -79,4 +79,4 @@ def test_add_duplicate_remove_and_clear_plan() -> None:
     assert "Actividad eliminada" in sender.messages[-1].plain_text
 
     clear_plan(CHAT, plans=plans, sender=sender)
-    assert sender.messages[-1].plain_text.startswith("✅ Agenda vaciada.")
+    assert sender.messages[-1].plain_text.startswith("✅ ¡Agenda vaciada!")
