@@ -41,7 +41,7 @@ Fuente: Reglamento (UE) 2024/1689, arts. 50.1, 50.2, 50.5 y 50.6
 
 En la interpretación, cada respuesta construida a partir de los campos normalizados del proveedor (fichas, sin coincidencias, agenda vacía, fallo de la agenda o petición de aclaración) termina con una línea fija, separada del contenido, que avisa de que la pregunta se interpretó con un modelo de IA. Las respuestas que usan solo reglas locales no la llevan. La interpretación no lleva marcado legible por máquina. El alta informa del proveedor elegido antes del consentimiento y de la clave; la activación exige las comprobaciones de la [DPIA](dpia.md#railway-proveedores-de-ia-y-transferencias-internacionales).
 
-> **Hueco:** antes de activar la redacción generativa prevista queda por resolver si las explicaciones generadas requieren marcado legible por máquina.
+**Decisión sobre el marcado legible por máquina (15 de diciembre de 2026).** La redacción generativa prevista no se activa en este piloto: todas las respuestas se componen con plantillas a partir de campos normalizados, y el modelo solo extrae zona y fecha, sin generar texto que se muestre a la familia. Por eso no se aplica marcado legible por máquina ahora. Activar la redacción generativa exige, antes, aplicar una solución de marcado técnicamente adecuada (art. 50.2) o documentar por qué no procede, y repetir esta clasificación. Hasta entonces la línea visible de aviso de IA del apartado anterior es la única medida de transparencia. Decisión orientativa, no asesoramiento jurídico.
 
 ## Siguiente revisión
 
