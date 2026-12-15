@@ -110,5 +110,26 @@ Ante un incidente:
    brecha en el registro de incidentes de la titular;
 5. redespliega y verifica el flujo con una cuenta de prueba.
 
+## Consumo de IA
+
+Para ver el resumen de consumo de IA, abre una consola en el contenedor del
+servicio en Railway y ejecuta:
+
+```sh
+docker-entrypoint.sh python -m family_culture_bot llm-usage --days 7
+```
+
+El entrypoint baja al usuario `bot` antes de lanzar Python. Ejecutado
+directamente como `root`, SQLite podría crear ficheros de la base con `root`
+como propietario y el bot dejaría de poder escribirlos. El comando solo
+necesita `DATABASE_PATH`, que ya está en el entorno del servicio, y no arranca
+un segundo consumidor de Telegram. Qué muestra y el rango de `--days` están en
+[USAGE.md](USAGE.md#resumen-de-consumo-de-ia).
+
+Si `llm-usage` muestra muchas llamadas sin precio, añade el precio de ese modelo
+en `config/llm_prices.yml`, con su fuente y fecha, y redespliega. El nuevo
+precio solo se aplica a las llamadas posteriores: el coste se estima al
+registrar cada llamada.
+
 Fuente: [retención de logs](https://docs.railway.com/observability/logs),
 consultada el 14 de diciembre de 2026.

@@ -23,11 +23,13 @@ Revisión técnica: 15 de diciembre de 2026. No es asesoramiento jurídico.
 | Consentimientos, versión y fecha | Demostrar cada consentimiento | Hasta `/borrar`, después bloqueado |
 | Viernes y huellas enviadas | Evitar duplicados | 56 días |
 | Actividades guardadas | Recordar la agenda personal de cada familia | Hasta quitarlas, vaciar la agenda o `/borrar` |
-| Metadatos de consumo de IA (solo si la titular activa Langfuse) | Medir tokens, latencia y coste por modelo | Según la retención del proyecto de Langfuse; sin `chat_id` ni texto, no se vinculan a una familia |
+| Totales diarios de consumo de IA por proveedor y resultado | Controlar el gasto y la fiabilidad de los proveedores | 90 días en la base del bot; sin `chat_id`, texto, clave, modelo ni hora, no se vinculan a una familia |
+| Metadatos de consumo de IA por llamada (solo si la titular activa Langfuse) | Medir tokens, latencia y coste por modelo | Según la retención del proyecto de Langfuse; sin `chat_id` ni texto, no se vinculan a una familia |
 | Datos bloqueados | Atender responsabilidades legales sin uso ordinario | 3 años; al sustituir una clave solo quedan proveedor, evidencia del consentimiento y huella irreversible |
 
 No se guardan nombres, apellidos, fechas de nacimiento ni texto de preguntas.
-Langfuse recibe solo proveedor, modelo, número de tokens, latencia y resultado
+La base del bot suma cada llamada a la IA en la tabla `llm_usage_daily`, una
+fila por día, proveedor y resultado. Langfuse recibe solo proveedor, modelo, número de tokens, latencia y resultado
 de cada llamada; nunca el texto de la pregunta, la respuesta, la clave ni el
 `chat_id`.
 
@@ -43,8 +45,12 @@ Revisión de cada dato frente a su finalidad (RGPD 5.1.c y 35.7.b):
   local, de modo que la IA es una mejora y no una condición del servicio.
 - **Texto de la pregunta:** nunca se guarda. Solo se envía al proveedor cuando la
   familia lo ha elegido, ha consentido y la regla local no basta.
-- **Plazos:** 56 días para evitar repeticiones, 7 días para altas incompletas y
-  3 años de bloqueo solo de la evidencia necesaria ante responsabilidades.
+- **Totales de consumo de IA:** sumas diarias por proveedor y resultado, sin
+  modelo ni hora, bastan para ver el gasto y los fallos; un registro por llamada
+  revelaría cuándo pregunta cada familia.
+- **Plazos:** 56 días para evitar repeticiones, 7 días para altas incompletas,
+  90 días para los totales de consumo de IA y 3 años de bloqueo solo de la
+  evidencia necesaria ante responsabilidades.
 - **Alternativas descartadas:** un perfil en YAML privado, un CRM o cuentas con
   nombre habrían recogido más datos; un bot sin estado no podría evitar
   duplicados ni respetar el aislamiento por familia.
@@ -120,6 +126,33 @@ de su contrato. Esta declaración no sustituye la comprobación contractual: la
 responsable debe revisar periódicamente DPA, subencargados y mecanismo aplicable
 de Groq, OpenAI, Anthropic y Google mientras esos proveedores estén habilitados.
 
+## Totales de consumo de IA
+
+El bot guarda siempre, con o sin Langfuse, los totales de consumo de IA en la
+tabla `llm_usage_daily` de su base.
+
+- **Datos y minimización (RGPD 5.1.c y 25):** una fila por día (hora de Madrid),
+  proveedor y resultado, con número de llamadas, latencia total y máxima, tokens
+  de entrada y salida, llamadas sin tokens, coste estimado y llamadas sin precio.
+  No hay columnas de `chat_id`, texto de la pregunta, respuesta, clave, modelo ni
+  hora. Se tratan con cautela como posibles datos personales, igual que los
+  metadatos de Langfuse.
+- **Finalidad y base (RGPD 5.1.b y 6.1.f):** controlar el gasto y la fiabilidad
+  de los proveedores, con la misma base que el registro en Langfuse: interés
+  legítimo de la titular.
+- **Conservación (RGPD 5.1.e):** 90 días. Cada registro nuevo borra las filas
+  de días anteriores al corte.
+- **Derechos (RGPD 11, 15 y 21):** los totales no se pueden atribuir a un chat,
+  así que no entran en `/exportar` ni cambian con `/borrar`, y el RGPD 11 libera
+  de atender sobre ellos los derechos que exigirían identificar a la familia. La
+  oposición se ejerce por el contacto de `CONTROLLER_CONTACT`.
+- **Acceso:** el resumen se consulta solo desde la línea de órdenes con acceso a
+  la base (`python -m family_culture_bot llm-usage`); ningún comando de Telegram
+  lo muestra.
+- **Transparencia y registro (RGPD 13 y 30):** el aviso de `/privacidad`
+  (versión `2026-12-15-llm-usage`) describe estos totales y su plazo. La titular
+  añade el tratamiento a su registro de actividades.
+
 ## Langfuse (opcional)
 
 Langfuse solo se activa si la titular define las tres variables `LANGFUSE_*`.
@@ -150,7 +183,7 @@ Sin ellas no sale ningún dato y esta sección no aplica.
   retención que permita controlar costes (propuesta: 30 días). No hay un periodo
   verificado para el plan Hobby.
 - **Transparencia (RGPD 13 y 14) y registro (RGPD 30):** el aviso completo
-  (`/privacidad`, versión `2026-12-15-langfuse`) nombra a Langfuse, los datos
+  (`/privacidad`, versión `2026-12-15-llm-usage`) nombra a Langfuse, los datos
   técnicos, la base y el derecho de oposición. La titular debe añadir el
   tratamiento a su registro de actividades.
 - **Seguridad (RGPD 32):** `LANGFUSE_SECRET_KEY` vive solo en variables de
@@ -236,8 +269,11 @@ aviso.
   chat del envío semanal y de la interpretación con IA. `/reanudar` la levanta.
   `/exportar` y `/borrar` siguen disponibles durante la limitación.
 - **Oposición (RGPD 21):** la familia puede oponerse a las medidas basadas en
-  interés legítimo (registro de consumo en Langfuse) y a cualquier tratamiento;
-  se atiende dejando de enviar sus metadatos o borrando su cuenta con `/borrar`.
+  interés legítimo (totales de consumo en la base y registro en Langfuse) y a
+  cualquier tratamiento, por el contacto de `CONTROLLER_CONTACT`; se atiende
+  dejando de enviar sus metadatos o borrando su cuenta con `/borrar`. Los
+  totales ya guardados no se pueden separar por familia (ver «Totales de
+  consumo de IA»).
 - **Menores:** los derechos los ejerce la persona adulta con la patria potestad
   o la tutela.
 
@@ -257,7 +293,8 @@ o la lista de subencargados. Cada revisión actualiza la fecha de la cabecera.
 | Pérdida o corrupción del volumen | Volumen persistente y procedimiento de copias | Aún falta decidir y probar el calendario |
 | Restaurar datos suprimidos | Bloqueo y procedimiento de restauración | Requiere registro operativo de solicitudes posteriores |
 | Transferencia internacional | DPF o mecanismo contractual aplicable; cuenta comercial y DPA exigidos para IA | Cambios de certificación, contrato, DPA o subencargados |
-| Coste o abuso | Tope de familias, límite por chat y una réplica; Langfuse, si se activa, muestra tokens y coste por modelo | Solo observa: no hay límite de gasto del workspace configurado |
+| Coste o abuso | Tope de familias, límite por chat y una réplica; totales diarios locales con coste estimado y resumen `llm-usage`; Langfuse, si se activa, muestra tokens y coste por modelo | Solo observa: no hay límite de gasto del workspace configurado; el coste es estimado y los modelos sin precio en `config/llm_prices.yml` no suman coste |
+| Totales de consumo vinculados a una familia | Tabla sin `chat_id`, texto, clave, modelo ni hora; 90 días; resumen solo por línea de órdenes | Con cuatro familias y pocas llamadas al día, un total diario podría delatar el uso de una familia concreta |
 | Fuga de datos hacia Langfuse | El puerto `LlmUsageRecorder` solo admite metadatos; host https, proyecto en la UE y fallos sin efecto sobre el bot | Un cambio futuro del adaptador podría ampliar lo que se envía |
 | Datos de menores | Franja sin nombre ni fecha; aceptación de adulto | Artículo 8 no aplicable: no hay dato identificable del menor ni uso del bot por el menor |
 

@@ -243,6 +243,7 @@ def test_invalid_master_key_names_variable_without_its_value(
         ("areas.yml", "mapa de zonas"),
         ("profile_defaults.yml", "valores por defecto"),
         ("privacy_notice.yml", "información de protección de datos"),
+        ("llm_prices.yml", "precios de los proveedores de IA"),
     ],
 )
 @pytest.mark.parametrize("document", [None, "a: [sin cerrar", "- lista\n"])
@@ -257,7 +258,12 @@ def test_invalid_configuration_file_exits_with_2(
 ) -> None:
     folder = tmp_path / "config"
     folder.mkdir()
-    for name in ("areas.yml", "profile_defaults.yml", "privacy_notice.yml"):
+    for name in (
+        "areas.yml",
+        "profile_defaults.yml",
+        "privacy_notice.yml",
+        "llm_prices.yml",
+    ):
         (folder / name).write_text(
             (ROOT / "config" / name).read_text(encoding="utf-8"), encoding="utf-8"
         )
@@ -560,3 +566,71 @@ def test_main_does_not_emit_question_token_or_master_key(
         assert private not in captured.err
         assert private not in caplog.text
         assert private not in written
+
+
+def capture_factory(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, object]]:
+    built: list[dict[str, object]] = []
+
+    class FakeFactory:
+        def __init__(self, **kwargs) -> None:
+            built.append(kwargs)
+
+    monkeypatch.setattr(root, "ProviderQueryInterpreterFactory", FakeFactory)
+    return built
+
+
+def test_usage_reaches_local_log_and_langfuse_when_configured(
+    recorder: Recorder, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    import sqlite3
+
+    from family_culture_bot.application.llm_usage_recorder import LlmUsage
+    from family_culture_bot.domain.llm_provider import LlmProvider
+
+    seen: list[LlmUsage] = []
+
+    class FakeLangfuse:
+        def __init__(self, *credentials: str) -> None:
+            seen.append(credentials)  # type: ignore[arg-type]
+
+        def record_llm_usage(self, usage: LlmUsage) -> None:
+            seen.append(usage)
+
+    monkeypatch.setattr(root, "LangfuseUsageRecorder", FakeLangfuse)
+    built = capture_factory(monkeypatch)
+    langfuse = {
+        "LANGFUSE_PUBLIC_KEY": "pk",
+        "LANGFUSE_SECRET_KEY": "sk",
+        "LANGFUSE_BASE_URL": "https://langfuse.example",
+    }
+
+    assert root.main(complete(tmp_path, **langfuse)) == 0
+
+    usage = LlmUsage(LlmProvider.OPENAI, "gpt-4o-mini", 10, 5, 100, True)
+    built[0]["usage_recorder"].record_llm_usage(usage)
+    assert usage in seen
+    with sqlite3.connect(tmp_path / "bot.db") as connection:
+        assert connection.execute("SELECT calls FROM llm_usage_daily").fetchall() == [
+            (1,)
+        ]
+
+
+def test_usage_reaches_only_the_local_log_without_langfuse(
+    recorder: Recorder, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    import sqlite3
+
+    from family_culture_bot.application.llm_usage_recorder import LlmUsage
+    from family_culture_bot.domain.llm_provider import LlmProvider
+
+    built = capture_factory(monkeypatch)
+
+    assert root.main(complete(tmp_path)) == 0
+
+    group = built[0]["usage_recorder"]
+    assert len(group._recorders) == 1
+    group.record_llm_usage(LlmUsage(LlmProvider.GROQ, "m", None, None, 7, True))
+    with sqlite3.connect(tmp_path / "bot.db") as connection:
+        assert connection.execute(
+            "SELECT provider, calls, calls_without_cost FROM llm_usage_daily"
+        ).fetchall() == [("groq", 1, 1)]
