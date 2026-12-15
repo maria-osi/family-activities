@@ -116,10 +116,10 @@ def compose_key_request(
     if has_key:
         current_name = (current_provider or provider).public_name
         text = (
-            f"🔐 Ya tienes una clave de {current_name} guardada y cifrada. "
-            f"Si envías una nueva clave de {provider.public_name}, sustituirá la "
-            "actual. Envíala en un solo mensaje, sin espacios; borraré el mensaje "
-            "al guardarla."
+            f"✍️ Escribe aquí, en un mensaje, tu clave de {provider.public_name} "
+            "(sin espacios). Borraré el mensaje al guardarla.\n"
+            f"🔐 Ya tienes una clave de {current_name} guardada y cifrada: "
+            "la nueva la sustituirá."
         )
     else:
         text = (
@@ -132,7 +132,7 @@ def compose_key_request(
     if has_key:
         buttons = (
             MessageButton("Quitar la clave", REMOVE_KEY_KEY),
-            MessageButton("Cambiar proveedor", CHANGE_PROVIDER_KEY),
+            MessageButton("Elegir otro proveedor", CHANGE_PROVIDER_KEY),
         ) + buttons
     return RichMessage((TextSpan(text),), buttons)
 
