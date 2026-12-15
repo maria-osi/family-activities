@@ -1,4 +1,5 @@
 import json
+import re
 from collections.abc import Callable
 from datetime import date
 from http import HTTPStatus
@@ -447,6 +448,19 @@ def format_advice_request(
     )
 
 
+# Enlaces con esquema, con «www.» o dominios sueltos de TLD habituales: Telegram
+# convierte cualquiera de ellos en un enlace pulsable.
+_LINK = re.compile(
+    r"https?://|www\.|\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\."
+    r"(?:com|es|org|net|io|ly|me|app|xyz|info|ru|cn|tk|gl|co)\b",
+    re.IGNORECASE,
+)
+
+
+def contains_link(text: str) -> bool:
+    return _LINK.search(text) is not None
+
+
 def normalize_advice(content: object) -> dict[str, Any]:
     if isinstance(content, str):
         try:
@@ -460,6 +474,8 @@ def normalize_advice(content: object) -> dict[str, Any]:
         not isinstance(answer, str)
         or not answer.strip()
         or len(answer) > MAX_ADVICE_CHARS
+        # Los enlaces solo salen de las fichas de la agenda, nunca del modelo.
+        or contains_link(answer)
         or not isinstance(ids, list)
         or len(ids) > MAX_ADVICE_IDS
         or not all(
