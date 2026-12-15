@@ -46,7 +46,7 @@ SQLite guarda:
 - consentimientos con versión, fecha y proveedor;
 - proveedor activo o pendiente y una única clave cifrada, con IV aleatorio y
   el `chat_id` como dato asociado;
-- último `update_id`, límite de mensajes y registros de envíos por familia;
+- último `update_id`, límite de preguntas y registros de envíos por familia;
 - datos bloqueados por supresión o rectificación.
 
 Las migraciones numeradas están en
