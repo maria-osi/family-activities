@@ -138,7 +138,12 @@ def test_main_wiring(recorder: Recorder, tmp_path: Path) -> None:
     weekly = recorder.weekly
     assert weekly["friday"] == FRIDAY
     assert type(weekly["source"]).__name__ == "CombinedActivitySource"
-    assert [type(inner).__name__ for inner in weekly["source"]._sources] == [
+    persisted = weekly["source"]._sources
+    assert [type(inner).__name__ for inner in persisted] == [
+        "PersistedActivitySource",
+        "PersistedActivitySource",
+    ]
+    assert [type(inner._source).__name__ for inner in persisted] == [
         "FakeSource",
         "FakeLibrariesSource",
     ]

@@ -25,9 +25,9 @@ educativas o de protección, ni para datos de salud o categorías especiales.
 
 El bot guarda el identificador de chat, perfil, consentimientos, estado, límite
 de tasa, clave cifrada opcional, historial de envíos y actividades añadidas a la
-agenda personal, además de totales diarios de consumo de IA por proveedor, sin
-datos de las familias. No guarda preguntas, nombres, apellidos ni fechas de
-nacimiento.
+agenda personal, además de totales diarios de consumo de IA por proveedor y una
+copia del catálogo de las agendas, ambos sin datos de las familias. No guarda
+preguntas, nombres, apellidos ni fechas de nacimiento.
 
 El intérprete local es el camino principal. Si la familia elige un proveedor,
 confirma una cuenta comercial con DPA, consiente y guarda una clave, ese proveedor

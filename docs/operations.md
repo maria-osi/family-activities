@@ -88,6 +88,10 @@ de prueba y vuelve a aplicar cualquier solicitud de supresión posterior a la
 fecha de la copia antes de reabrir el servicio. Si no puede garantizarse, no se
 restaura esa copia.
 
+La base también guarda el catálogo de actividades de las agendas, sin datos
+personales. Tras restaurar una copia, el catálogo antiguo se sustituye en la
+siguiente lectura correcta de cada agenda.
+
 Fuente: [copias de volúmenes](https://docs.railway.com/volumes/backups),
 consultada el 14 de diciembre de 2026.
 
@@ -95,9 +99,10 @@ consultada el 14 de diciembre de 2026.
 
 El plan Hobby conserva logs 7 días. El código emite eventos técnicos sin
 `chat_id`, texto de mensajes ni claves: `update_failed`,
-`reply_delivery_failed`, `weekly_delivery_failed` y
-`weekly_delivery_rejected`. Revisa despliegues reiniciados, errores repetidos y
-fallos de descifrado o entrega.
+`reply_delivery_failed`, `weekly_delivery_failed`,
+`weekly_delivery_rejected` y `activity_catalog_failed`, que indica que no se
+pudo guardar, leer o depurar el catálogo de actividades. Revisa despliegues
+reiniciados, errores repetidos y fallos de descifrado o entrega.
 
 Ante un incidente:
 
