@@ -16,3 +16,4 @@ __pycache__/
 .import_linter_cache/
 .DS_Store
 *.db
+config/profiles.yml
