@@ -202,8 +202,9 @@ def test_search_uses_profile_age_bands_and_areas(
     assert filters.areas == ("Hortaleza",)
     assert (filters.start_date, filters.end_date) == (THURSDAY, THURSDAY)
     assert filters.age_bands == ((3, 5),)
-    assert filters.home_area == HOME
-    assert filters.nearby_areas == (NEARBY,)
+    # Con una zona en la pregunta no se etiqueta la cercanía a casa.
+    assert filters.home_area is None
+    assert filters.nearby_areas == ()
     assert captured["reference_date"] == MONDAY
 
 
@@ -572,7 +573,7 @@ def test_fallback_result_uses_profile_filters(
     assert filters.areas == ("Hortaleza",)
     assert filters.start_date == filters.end_date == date(2026, 12, 12)
     assert filters.age_bands == ((3, 5),)
-    assert (filters.home_area, filters.nearby_areas) == (HOME, (NEARBY,))
+    assert (filters.home_area, filters.nearby_areas) == (None, ())
 
 
 @pytest.mark.parametrize(
@@ -725,3 +726,25 @@ def test_rejected_key_does_not_add_the_unavailable_notice() -> None:
     )
 
     assert AI_UNAVAILABLE_NOTICE not in sender.messages[0].plain_text
+
+
+def test_a_named_place_searches_by_walking_distance_not_district(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    captured = {}
+
+    def fake_find(source, filters, *, reference_date):
+        captured["filters"] = filters
+        return ActivitySearchResult((), 0)
+
+    monkeypatch.setattr(use_case, "find_cultural_activities", fake_find)
+    question = InterpretedActivityQuestion(
+        THURSDAY, THURSDAY, area="Centro", point=(40.4203, -3.7058)
+    )
+
+    ask(question, Source(ActivitySearchResult((), 0)))
+
+    filters = captured["filters"]
+    assert filters.near == (40.4203, -3.7058)
+    assert filters.areas == ()
+    assert (filters.home_area, filters.nearby_areas) == (None, ())

@@ -35,6 +35,7 @@ class InterpretedActivityQuestion:
     start_date: date
     end_date: date
     area: str | None = field(default=None, repr=False)
+    point: tuple[float, float] | None = field(default=None, repr=False)
 
 
 @dataclass(frozen=True, slots=True)
@@ -131,16 +132,22 @@ def answer_activity_question(
     start_date, end_date = interpreted.start_date, interpreted.end_date
     activities = ()
     partial_failure = False
+    # Con un sitio concreto manda la distancia andando, no el distrito. Si la
+    # pregunta nombra una zona, las etiquetas de cercanía a casa no aportan.
+    names_place = interpreted.area is not None or interpreted.point is not None
     try:
         result = find_cultural_activities(
             source,
             ActivitySearchFilters(
-                areas=(interpreted.area,) if interpreted.area is not None else (),
+                areas=(interpreted.area,)
+                if interpreted.area is not None and interpreted.point is None
+                else (),
+                near=interpreted.point,
                 start_date=start_date,
                 end_date=end_date,
                 age_bands=profile.child_age_bands,
-                home_area=profile.home_area,
-                nearby_areas=profile.nearby_areas,
+                home_area=None if names_place else profile.home_area,
+                nearby_areas=() if names_place else profile.nearby_areas,
             ),
             reference_date=today,
         )

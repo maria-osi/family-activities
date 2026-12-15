@@ -3,7 +3,8 @@ from collections.abc import Callable
 from datetime import date
 from http import HTTPStatus
 from http.client import HTTPException
-from typing import Protocol
+from math import isfinite
+from typing import Any, Protocol
 
 from family_culture_bot.application.answer_activity_question import (
     ClarificationRequest,
@@ -44,6 +45,12 @@ _PLACE_RULES = (
     "«metro», «coche», «autobús», «tren», «grupo», «inglés», «español», «directo» "
     "o «aquí» no son una zona: en ese caso area es null. "
 )
+_POINT_RULES = (
+    "latitude y longitude: solo si la pregunta nombra un sitio concreto de Madrid "
+    "(calle, plaza, parque, monumento, museo, estación), sus coordenadas "
+    "aproximadas en grados decimales. Para un barrio o distrito, para «mi zona» "
+    "o si no estás seguro de dónde está, null en ambas. "
+)
 _DATE_RULES = (
     "date_phrase: reescribe la fecha siempre en español con una de estas formas: «hoy», «mañana», "
     "«pasado mañana», «esta tarde», «mañana por la tarde», «este sábado» (o "
@@ -64,8 +71,9 @@ def build_instructions(district_names: tuple[str, ...]) -> str:
     return (
         "Extrae de una pregunta sobre actividades infantiles, que puede estar "
         "escrita en cualquier idioma, la zona y la fecha que menciona. Devuelve "
-        "solo JSON con las claves area y date_phrase. "
+        "solo JSON con las claves area, latitude, longitude y date_phrase. "
         + _PLACE_RULES.format(districts=", ".join(district_names))
+        + _POINT_RULES
         + _DATE_RULES
     )
 
@@ -74,9 +82,11 @@ JSON_SCHEMA: dict[str, object] = {
     "type": "object",
     "properties": {
         "area": {"type": ["string", "null"]},
+        "latitude": {"type": ["number", "null"]},
+        "longitude": {"type": ["number", "null"]},
         "date_phrase": {"type": ["string", "null"]},
     },
-    "required": ["area", "date_phrase"],
+    "required": ["area", "latitude", "longitude", "date_phrase"],
     "additionalProperties": False,
 }
 
@@ -169,13 +179,15 @@ class HttpQueryInterpreter:
             text,
             area_phrase=fields["area"],
             date_phrase=fields["date_phrase"],
+            latitude=fields["latitude"],
+            longitude=fields["longitude"],
             today=today,
             area_map=self._area_map,
             home_area=home_area,
         )
         return map_activity_question_result(result)
 
-    def _request_fields(self, body: bytes) -> dict[str, str | None]:
+    def _request_fields(self, body: bytes) -> dict[str, Any]:
         retryable: RetryableError | None = None
         for _ in range(MAX_ATTEMPTS):
             try:
@@ -196,7 +208,7 @@ class HttpQueryInterpreter:
             status=retryable.status,
         ) from retryable
 
-    def _post(self, body: bytes) -> dict[str, str | None]:
+    def _post(self, body: bytes) -> dict[str, Any]:
         started = self._usage_reporter.start()
         received: list[bytes] = []
         try:
@@ -217,7 +229,7 @@ class HttpQueryInterpreter:
             self._model, started, received[0] if received else None, failure
         )
 
-    def _exchange(self, body: bytes, received: list[bytes]) -> dict[str, str | None]:
+    def _exchange(self, body: bytes, received: list[bytes]) -> dict[str, Any]:
         connection = None
         try:
             connection = self._connection_factory()
@@ -272,17 +284,32 @@ def parse_retry_after(value: str | None) -> int | None:
     return int(text)
 
 
-def normalize_fields(content: object) -> dict[str, str | None]:
+_TEXT_FIELDS = ("area", "date_phrase")
+_NUMBER_FIELDS = ("latitude", "longitude")
+
+
+def normalize_fields(content: object) -> dict[str, Any]:
     if isinstance(content, str):
         try:
             content = json.loads(content)
         except json.JSONDecodeError:
             raise ValueError("Respuesta con forma inválida.") from None
-    if not isinstance(content, dict) or set(content) != {"area", "date_phrase"}:
+    if (
+        not isinstance(content, dict)
+        or not set(_TEXT_FIELDS) <= set(content)
+        or not set(content) <= {*_TEXT_FIELDS, *_NUMBER_FIELDS}
+    ):
         raise ValueError("Respuesta con forma inválida.")
-    for value in content.values():
-        if value is None:
-            continue
-        if not isinstance(value, str) or len(value) > MAX_FIELD_CHARS:
+    for name in _TEXT_FIELDS:
+        value = content[name]
+        if value is not None and (
+            not isinstance(value, str) or len(value) > MAX_FIELD_CHARS
+        ):
             raise ValueError("Respuesta con forma inválida.")
-    return {"area": content["area"], "date_phrase": content["date_phrase"]}
+    for name in _NUMBER_FIELDS:
+        value = content.get(name)
+        if value is not None and (
+            type(value) not in (int, float) or not isfinite(value)
+        ):
+            raise ValueError("Respuesta con forma inválida.")
+    return {name: content.get(name) for name in (*_TEXT_FIELDS, *_NUMBER_FIELDS)}

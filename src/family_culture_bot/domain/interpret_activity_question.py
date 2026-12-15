@@ -13,6 +13,7 @@ from .question_period import (
     find_question_period,
     is_number_word,
 )
+from .walking_distance import is_madrid_point
 
 _AREA_INTRODUCERS = (
     ("en",),
@@ -77,17 +78,29 @@ def interpret_activity_question_phrases(
     today: date,
     area_map: AreaMap,
     home_area: str | None = None,
+    latitude: float | None = None,
+    longitude: float | None = None,
 ) -> ActivityQuestion | QuestionClarification:
+    point = (
+        (float(latitude), float(longitude))
+        if is_madrid_point(latitude, longitude)
+        else None
+    )
     area = _find_phrase_district(question, area_phrase, area_map, home_area)
     if isinstance(area, QuestionClarification):
-        return area
+        # Un sitio que el mapa no conoce sirve si hay coordenadas dentro de Madrid.
+        if point is None or area.reason is not ClarificationReason.UNKNOWN_AREA:
+            return area
+        area = None
     date_tokens = normalize_question_text(date_phrase or "").split()
     if not date_tokens:
         return QuestionClarification(ClarificationReason.UNCLEAR_DATE)
     period = find_question_period(date_tokens, today)
     if isinstance(period, QuestionClarification):
         return period
-    return ActivityQuestion(start_date=period[0], end_date=period[1], district=area)
+    return ActivityQuestion(
+        start_date=period[0], end_date=period[1], district=area, point=point
+    )
 
 
 def _find_phrase_district(

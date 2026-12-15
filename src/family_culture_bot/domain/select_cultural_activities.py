@@ -3,6 +3,7 @@ from datetime import date, time
 from decimal import Decimal
 
 from .models import CulturalActivity, SearchFilters
+from .walking_distance import WALKING_RADIUS_KM, find_distance_km
 
 type _ActivitySession = tuple[str, str, str, date, time | None]
 
@@ -50,6 +51,17 @@ def _is_in_period(
     return filters.end_date is None or activity.start_date <= filters.end_date
 
 
+def _is_within_walk(activity: CulturalActivity, filters: SearchFilters) -> bool:
+    """Sin coordenadas no se puede asegurar que esté cerca, así que se descarta."""
+    if activity.latitude is None or activity.longitude is None or not filters.near:
+        return False
+    radius = filters.max_distance_km or WALKING_RADIUS_KM
+    return (
+        find_distance_km(filters.near, (activity.latitude, activity.longitude))
+        <= radius
+    )
+
+
 def _is_eligible(
     activity: CulturalActivity,
     filters: SearchFilters,
@@ -59,6 +71,8 @@ def _is_eligible(
     if areas and _normalized_text(activity.area) not in areas:
         return False
     if not _is_in_period(activity, filters, earliest_end):
+        return False
+    if filters.near is not None and not _is_within_walk(activity, filters):
         return False
     if filters.age_years is not None and not _matches_age(activity, filters.age_years):
         return False

@@ -220,10 +220,13 @@ def test_request_schema_is_strict_and_closed() -> None:
     schema = spec["schema"]
     assert schema["type"] == "object"
     assert schema["additionalProperties"] is False
-    assert set(schema["required"]) == {"area", "date_phrase"}
-    assert set(schema["properties"]) == {"area", "date_phrase"}
+    names = {"area", "date_phrase", "latitude", "longitude"}
+    assert set(schema["required"]) == names
+    assert set(schema["properties"]) == names
     for name in ("area", "date_phrase"):
         assert set(schema["properties"][name]["type"]) == {"string", "null"}
+    for name in ("latitude", "longitude"):
+        assert set(schema["properties"][name]["type"]) == {"number", "null"}
 
 
 def test_transient_failure_retries_once() -> None:
