@@ -13,7 +13,10 @@ from family_culture_bot.application.rich_message import (
 
 
 def compose_plan(
-    activities: tuple[PlannedActivity, ...], *, confirmation: str | None = None
+    activities: tuple[PlannedActivity, ...],
+    *,
+    confirmation: str | None = None,
+    highlight: str | None = None,
 ) -> RichMessage:
     if not activities:
         text = "🗓 Tu agenda está vacía. ¡Añade alguna actividad desde los resultados!"
@@ -29,8 +32,9 @@ def compose_plan(
         when = format_activity_date(activity.start_date)
         if activity.start_time is not None:
             when += f" a las {activity.start_time:%H:%M}"
+        badge = "🆕 " if activity.fingerprint == highlight else ""
         spans += (
-            TextSpan(f"\n\n{position}. {activity.title}", bold=True),
+            TextSpan(f"\n\n{badge}{position}. {activity.title}", bold=True),
             TextSpan(f"\n📅 {when}\n📍 {activity.venue}\n🔗 "),
             TextSpan("Más información", url=activity.source_url),
         )
