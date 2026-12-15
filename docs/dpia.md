@@ -117,7 +117,7 @@ Sin ellas no sale ningún dato y esta sección no aplica.
 - **Transferencias (RGPD 44 a 49):** la [región UE](https://langfuse.com/security/data-regions)
   de Langfuse Cloud (`https://cloud.langfuse.com`) aloja los datos en Irlanda, con
   copias en otra región de la UE. La titular debe usar siempre esa región y
-  revisar la lista de subencargados. No debe apuntar `LANGFUSE_HOST` a la región
+  revisar la lista de subencargados. No debe apuntar `LANGFUSE_BASE_URL` a la región
   de EE. UU. sin una base de transferencia documentada.
 - **Conservación (RGPD 5.1.e):** la titular debe fijar en el proyecto la menor
   retención que permita controlar costes (propuesta: 30 días). No hay un periodo

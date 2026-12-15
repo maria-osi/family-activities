@@ -7,6 +7,7 @@ from family_culture_bot.domain.weekly_delivery import find_activity_reference
 ADD_TO_PLAN_PREFIX = "plan:add:"
 REMOVE_FROM_PLAN_PREFIX = "plan:remove:"
 CLEAR_PLAN_KEY = "plan:clear"
+PLAN_BUTTONS_PER_ROW = 3
 
 
 def compose_add_to_plan_buttons(

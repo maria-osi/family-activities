@@ -381,3 +381,21 @@ def test_client_error_is_not_retried_nor_resent_as_plain_text():
     assert len(telegram.requests) == 1
     assert sleeps == []
     assert TOKEN not in str(error.value)
+
+
+def test_groups_buttons_by_buttons_per_row():
+    from family_culture_bot.application.rich_message import (
+        MessageButton,
+        RichMessage,
+        TextSpan,
+    )
+
+    telegram = FakeTelegram((200, OK))
+    buttons = tuple(MessageButton(f"B{i}", f"k{i}") for i in range(4))
+
+    make_sender(telegram, []).send_message(
+        CHAT_ID, RichMessage((TextSpan("x"),), buttons, 3)
+    )
+
+    keyboard = json.loads(telegram.requests[0]["body"])["reply_markup"]
+    assert [len(row) for row in keyboard["inline_keyboard"]] == [3, 1]

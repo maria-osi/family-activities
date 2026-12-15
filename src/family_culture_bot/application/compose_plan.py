@@ -1,6 +1,7 @@
 from family_culture_bot.application.format_activity_cards import format_activity_date
 from family_culture_bot.application.plan_buttons import (
     CLEAR_PLAN_KEY,
+    PLAN_BUTTONS_PER_ROW,
     REMOVE_FROM_PLAN_PREFIX,
 )
 from family_culture_bot.application.planned_activities import PlannedActivity
@@ -40,4 +41,4 @@ def compose_plan(
             )
         )
     buttons.append(MessageButton("🗑 Vaciar agenda", CLEAR_PLAN_KEY))
-    return RichMessage(spans, tuple(buttons))
+    return RichMessage(spans, tuple(buttons), PLAN_BUTTONS_PER_ROW)

@@ -95,10 +95,14 @@ class TelegramMessageSender:
             "disable_web_page_preview": True,
         }
         if message.buttons:
+            per_row = max(1, message.buttons_per_row)
             payload["reply_markup"] = {
                 "inline_keyboard": [
-                    [{"text": button.text, "callback_data": button.key}]
-                    for button in message.buttons
+                    [
+                        {"text": button.text, "callback_data": button.key}
+                        for button in message.buttons[start : start + per_row]
+                    ]
+                    for start in range(0, len(message.buttons), per_row)
                 ]
             }
         self._call(self._send_path, payload)
