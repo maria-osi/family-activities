@@ -31,6 +31,7 @@ class ErrorLabel(Enum):
     FAMILY_CHILD_AGES = "family.child_ages"
     PROFILE_DEFAULTS = "profile_defaults"
     PRIVACY_NOTICE = "privacy_notice"
+    LLM_PRICES = "llm_prices"
 
 
 class ErrorReason(Enum):
@@ -185,6 +186,22 @@ _ERRORS = {
     (ErrorLabel.PRIVACY_NOTICE, ErrorReason.INVALID_SHAPE): (
         ErrorKind.VALIDATION,
         "La estructura de la información de protección de datos no es válida.",
+    ),
+    (ErrorLabel.LLM_PRICES, ErrorReason.MISSING): (
+        ErrorKind.NOT_FOUND,
+        "No se encontró el archivo de precios de los proveedores de IA.",
+    ),
+    (ErrorLabel.LLM_PRICES, ErrorReason.UNREADABLE): (
+        ErrorKind.VALIDATION,
+        "No se pudo leer el archivo de precios de los proveedores de IA.",
+    ),
+    (ErrorLabel.LLM_PRICES, ErrorReason.INVALID_YAML): (
+        ErrorKind.VALIDATION,
+        "El YAML de precios de los proveedores de IA no es válido.",
+    ),
+    (ErrorLabel.LLM_PRICES, ErrorReason.INVALID_SHAPE): (
+        ErrorKind.VALIDATION,
+        "La estructura de precios de los proveedores de IA no es válida.",
     ),
     (ErrorLabel.FAMILY_STATE, ErrorReason.INVALID): (
         ErrorKind.CONFLICT,

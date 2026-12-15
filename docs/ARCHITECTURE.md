@@ -17,7 +17,7 @@ ejecutándose en el entorno virtual del host.
 | --- | --- |
 | `domain/` | Cuentas, franjas de edad, límite de familias, retención, fechas y reglas puras. |
 | `application/` | Casos de uso de alta, consentimientos, clave, privacidad, preguntas, envío y purga; define puertos. |
-| `infrastructure/` | SQLite y migraciones, AES-GCM, adaptadores de Groq, OpenAI, Claude y Gemini, registro opcional de consumo en Langfuse, Telegram saliente, YAML y fuentes culturales. |
+| `infrastructure/` | SQLite y migraciones, AES-GCM, adaptadores de Groq, OpenAI, Claude y Gemini, totales diarios de consumo de IA en SQLite y registro opcional en Langfuse, Telegram saliente, YAML y fuentes culturales. |
 | `presentation/` | Long polling, validación de chats privados, comandos, botones y planificador. |
 | `__main__.py` | Lee configuración, construye adaptadores y conecta los casos de uso. |
 
@@ -46,11 +46,16 @@ valida antes de buscar actividades.
 `application/` define el puerto `LlmUsageRecorder` y el dato `LlmUsage`: proveedor,
 modelo, tokens, latencia y resultado, sin texto ni identificadores. Los cuatro
 adaptadores de proveedor miden cada llamada con `LlmUsageReporter` y la entregan
-al puerto. `LangfuseUsageRecorder` lo implementa en `infrastructure/langfuse/`
-y es opcional: `__main__.py` lo crea solo si están las tres variables `LANGFUSE_*`
-y, si no, los adaptadores no registran nada. El dominio no lo conoce. Cambiar de
-servicio exige solo otro adaptador del puerto. Un fallo del registro nunca
-afecta a la respuesta a la familia.
+al puerto. `LlmUsageRecorderGroup`, también en `application/`, implementa el
+puerto entregando cada uso a varios registros en orden. `__main__.py` le pasa
+siempre `SqliteLlmUsageLog` (`infrastructure/sqlite/`), que suma los totales
+diarios en `llm_usage_daily`, y además `LangfuseUsageRecorder`
+(`infrastructure/langfuse/`) solo si están las tres variables `LANGFUSE_*`. El
+subcomando `llm-usage` lee esos totales con el caso de uso
+`find_llm_usage_summary` y los muestra desde `presentation/cli/`. El dominio no
+conoce el puerto; solo aporta el cálculo del coste estimado y el plazo de
+conservación. Cambiar de servicio exige solo otro adaptador del puerto. Un fallo
+de un registro nunca afecta a la respuesta a la familia.
 
 ## Persistencia
 

@@ -1,6 +1,9 @@
 from dataclasses import dataclass
 from typing import Protocol
 
+from family_culture_bot.application.answer_activity_question import (
+    QueryInterpreterFailure,
+)
 from family_culture_bot.domain.llm_provider import LlmProvider
 
 
@@ -17,6 +20,7 @@ class LlmUsage:
     output_tokens: int | None
     latency_ms: int
     succeeded: bool
+    failure: QueryInterpreterFailure | None = None
 
 
 class LlmUsageRecorder(Protocol):
@@ -27,3 +31,14 @@ class LlmUsageRecorder(Protocol):
         romper la respuesta a la familia.
         """
         ...
+
+
+class LlmUsageRecorderGroup:
+    """Entrega cada uso a varios registros, en orden."""
+
+    def __init__(self, recorders: tuple[LlmUsageRecorder, ...]) -> None:
+        self._recorders = recorders
+
+    def record_llm_usage(self, usage: LlmUsage) -> None:
+        for recorder in self._recorders:
+            recorder.record_llm_usage(usage)

@@ -17,7 +17,7 @@ fuera de Git.
 | `GROQ_MODEL` | Modelo usado con la clave de cada familia. | `openai/gpt-oss-20b` |
 | `OPENAI_MODEL` | Modelo usado para OpenAI. | `gpt-4o-mini` |
 | `CLAUDE_MODEL` | Modelo usado para Claude. | `claude-3-5-haiku-20241022` |
-| `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_BASE_URL` | Opcionales y juntas: registran en Langfuse modelo, tokens y latencia de cada llamada a IA, sin texto de preguntas ni datos de la familia. `LANGFUSE_BASE_URL` debe ser https (región UE: `https://cloud.langfuse.com`; EE. UU.: `https://us.cloud.langfuse.com`). Sin ellas no se registra nada. | vacío |
+| `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_BASE_URL` | Opcionales y juntas: registran en Langfuse modelo, tokens y latencia de cada llamada a IA, sin texto de preguntas ni datos de la familia. `LANGFUSE_BASE_URL` debe ser https (región UE: `https://cloud.langfuse.com`; EE. UU.: `https://us.cloud.langfuse.com`). Sin ellas el consumo se sigue sumando en la base del bot, pero no se envía a Langfuse. | vacío |
 | `GEMINI_MODEL` | Modelo usado para Gemini. | `gemini-2.0-flash-001` |
 
 Si falta una variable obligatoria o su formato es inválido, el proceso termina
@@ -48,7 +48,11 @@ SQLite guarda:
 - proveedor activo o pendiente y una única clave cifrada, con IV aleatorio y
   el `chat_id` como dato asociado;
 - último `update_id`, límite de preguntas y registros de envíos por familia;
-- datos bloqueados por supresión o rectificación.
+- datos bloqueados por supresión o rectificación;
+- totales diarios de consumo de IA en `llm_usage_daily` (migración
+  `005_add_llm_usage_daily.sql`): una fila por día, proveedor y resultado, con
+  llamadas, latencia, tokens y coste estimado, sin `chat_id`, texto, clave ni
+  modelo. Se registran con o sin las variables `LANGFUSE_*`.
 
 Las migraciones numeradas están en
 `src/family_culture_bot/infrastructure/sqlite/migrations/` y se aplican al
@@ -61,6 +65,7 @@ Conservación:
 
 - envíos y huellas: 56 días;
 - altas sin completar: 7 días;
+- totales de consumo de IA: 90 días;
 - datos bloqueados: 3 años. Al cambiar o quitar el proveedor, la clave anterior,
   su ciphertext y su IV se destruyen; solo se bloquean el proveedor, la evidencia
   del consentimiento y una huella irreversible de la clave.
@@ -72,5 +77,12 @@ Conservación:
 - `config/search_policy.yml`: política de búsqueda.
 - `config/profile_defaults.yml`: preferencias restrictivas por defecto.
 - `config/privacy_notice.yml`: textos y versión de consentimientos.
+- `config/llm_prices.yml`: precios en dólares por millón de tokens de entrada y
+  de salida, por proveedor y modelo, con la fuente y la fecha de consulta en un
+  comentario. Una llamada a un modelo que no figura en el fichero, también uno
+  cambiado con `GROQ_MODEL`, `OPENAI_MODEL`, `CLAUDE_MODEL` o `GEMINI_MODEL`,
+  cuenta como «sin coste» y no suma coste estimado. Si el fichero falta o está
+  mal formado, el bot no arranca y sale con código 2. El resumen de consumo no
+  lo lee.
 
 Ninguno debe contener identificadores, contactos reales, tokens ni claves.

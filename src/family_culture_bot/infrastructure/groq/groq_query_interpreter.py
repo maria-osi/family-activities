@@ -200,12 +200,32 @@ class GroqQueryInterpreter:
         ) from None
 
     def _post(self, body: bytes) -> dict[str, str | None]:
+        started = self._usage_reporter.start()
+        received: list[bytes] = []
+        try:
+            fields = self._exchange(body, received)
+        except (_RetryableError, _FatalError) as error:
+            self._report(started, received, error.failure)
+            raise
+        self._report(started, received, None)
+        return fields
+
+    def _report(
+        self,
+        started: float,
+        received: list[bytes],
+        failure: QueryInterpreterFailure | None,
+    ) -> None:
+        self._usage_reporter.report(
+            self._model, started, received[0] if received else None, failure
+        )
+
+    def _exchange(self, body: bytes, received: list[bytes]) -> dict[str, str | None]:
         headers = {
             "Authorization": f"Bearer {self._api_key}",
             "Content-Type": "application/json",
         }
         connection = None
-        started = self._usage_reporter.start()
         try:
             connection = self._connection_factory()
             connection.request("POST", _PATH, body, headers)
@@ -227,7 +247,7 @@ class GroqQueryInterpreter:
                     connection.close()
                 except (OSError, HTTPException):
                     pass
-        self._usage_reporter.report(self._model, started, status, raw)
+        received.append(raw)
         if status == HTTPStatus.TOO_MANY_REQUESTS:
             raise _FatalError(QueryInterpreterFailure.QUOTA, retry_after=retry_after)
         if status in (HTTPStatus.UNAUTHORIZED, HTTPStatus.FORBIDDEN):

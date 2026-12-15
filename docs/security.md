@@ -7,6 +7,8 @@
 - `chat_id`, distrito, franja de edad y consentimientos;
 - historial de envíos y datos bloqueados;
 - actividades guardadas en la agenda personal de cada familia;
+- totales diarios de consumo de IA (`llm_usage_daily`), sin datos de las
+  familias, y precios de `config/llm_prices.yml`;
 - claves de la API de Langfuse (`LANGFUSE_SECRET_KEY`), si la titular lo activa;
 - volumen SQLite, código y configuración del servicio.
 
@@ -33,6 +35,9 @@ personales.
 | Repetición tras redespliegue | `last_update_id` y envíos confirmados persisten en SQLite. |
 | Agenda de una familia visible para otra | Clave compuesta con `chat_id`, acceso siempre acotado al chat y borrado en cascada. |
 | Abuso y gasto | `MAX_USERS`, cinco preguntas culturales por minuto y chat, preguntas de 300 caracteres, tiempos de espera y reintentos acotados. Las acciones de configuración no llaman a la IA y no consumen ese cupo. |
+| Totales de consumo con datos de familias | La tabla `llm_usage_daily` solo tiene día, proveedor, resultado y contadores: sin texto, respuesta, clave, `chat_id`, modelo ni hora. Se borra pasados 90 días. |
+| Resumen de consumo expuesto | El resumen solo se obtiene con `python -m family_culture_bot llm-usage`, con acceso al contenedor o a la base; ningún comando de Telegram lo muestra. |
+| Registro de consumo que rompe una respuesta | Un fallo de la base al sumar el consumo solo deja un aviso con el tipo de error, sin datos ni secretos, y la respuesta a la familia sigue. |
 | Fuga de datos a Langfuse | `LlmUsage` no tiene campos de texto, clave ni chat; host obligatoriamente https; configuración parcial falla cerrada; el envío usa hilo aparte y tiempo de espera de 3 s, y un fallo solo deja un aviso sin secretos. |
 | Fuga por errores | Eventos técnicos sin `chat_id`, textos ni claves; adaptadores traducen errores sin causa sensible. |
 | Copia restaura datos suprimidos | Procedimiento de restauración exige volver a aplicar supresiones posteriores antes de reabrir. |

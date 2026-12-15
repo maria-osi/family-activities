@@ -25,7 +25,9 @@ educativas o de protección, ni para datos de salud o categorías especiales.
 
 El bot guarda el identificador de chat, perfil, consentimientos, estado, límite
 de tasa, clave cifrada opcional, historial de envíos y actividades añadidas a la
-agenda personal. No guarda preguntas, nombres, apellidos ni fechas de nacimiento.
+agenda personal, además de totales diarios de consumo de IA por proveedor, sin
+datos de las familias. No guarda preguntas, nombres, apellidos ni fechas de
+nacimiento.
 
 El intérprete local es el camino principal. Si la familia elige un proveedor,
 confirma una cuenta comercial con DPA, consiente y guarda una clave, ese proveedor
@@ -50,6 +52,9 @@ en horario de Madrid.
 Railway conserva logs técnicos 7 días en Hobby. El bot registra categorías de
 fallo sin identificadores, preguntas ni secretos. La persona titular revisa
 reinicios, fallos de entrega y de actualización, y aplica la guía de incidentes.
+También revisa el resumen de consumo de IA (`python -m family_culture_bot
+llm-usage`): llamadas, fallos por tipo, latencia, tokens y coste estimado por
+día y proveedor, a partir de totales diarios que la base conserva 90 días.
 
 ## Limitaciones
 

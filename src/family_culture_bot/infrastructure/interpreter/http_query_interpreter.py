@@ -174,8 +174,28 @@ class HttpQueryInterpreter:
         ) from retryable
 
     def _post(self, body: bytes) -> dict[str, str | None]:
-        connection = None
         started = self._usage_reporter.start()
+        received: list[bytes] = []
+        try:
+            fields = self._exchange(body, received)
+        except (RetryableError, FatalError) as error:
+            self._report(started, received, error.failure)
+            raise
+        self._report(started, received, None)
+        return fields
+
+    def _report(
+        self,
+        started: float,
+        received: list[bytes],
+        failure: QueryInterpreterFailure | None,
+    ) -> None:
+        self._usage_reporter.report(
+            self._model, started, received[0] if received else None, failure
+        )
+
+    def _exchange(self, body: bytes, received: list[bytes]) -> dict[str, str | None]:
+        connection = None
         try:
             connection = self._connection_factory()
             connection.request("POST", self._path, body, self._headers(self._api_key))
@@ -197,7 +217,7 @@ class HttpQueryInterpreter:
                     connection.close()
                 except (OSError, HTTPException) as error:
                     raise RetryableError(QueryInterpreterFailure.NETWORK) from error
-        self._usage_reporter.report(self._model, started, status, raw)
+        received.append(raw)
         if len(raw) > MAX_RESPONSE_BYTES:
             raise FatalError(QueryInterpreterFailure.INVALID_SHAPE)
         if status == HTTPStatus.TOO_MANY_REQUESTS:

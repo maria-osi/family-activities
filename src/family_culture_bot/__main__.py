@@ -5,7 +5,7 @@ import os
 import sys
 import threading
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime
 from functools import partial
 from pathlib import Path
@@ -33,6 +33,14 @@ from family_culture_bot.application.export_family_data import export_family_data
 from family_culture_bot.application.find_chat_step import find_chat_step
 from family_culture_bot.application.find_family_data import find_family_data
 from family_culture_bot.application.find_last_update_id import find_last_update_id
+from family_culture_bot.application.find_llm_usage_summary import (
+    find_llm_usage_retention_days,
+    find_llm_usage_summary,
+)
+from family_culture_bot.application.llm_usage_recorder import (
+    LlmUsageRecorder,
+    LlmUsageRecorderGroup,
+)
 from family_culture_bot.application.privacy_notice import find_privacy_notice
 from family_culture_bot.application.profile_defaults import find_profile_defaults
 from family_culture_bot.application.publish_bot_description import (
@@ -96,6 +104,9 @@ from family_culture_bot.infrastructure.openai.openai_query_interpreter import (
 from family_culture_bot.infrastructure.profiles.yaml_area_map_reader import (
     YamlAreaMapReader,
 )
+from family_culture_bot.infrastructure.profiles.yaml_llm_price_reader import (
+    YamlLlmPriceReader,
+)
 from family_culture_bot.infrastructure.profiles.yaml_privacy_notice_reader import (
     YamlPrivacyNoticeReader,
 )
@@ -114,11 +125,16 @@ from family_culture_bot.infrastructure.sqlite.delivery_log import SqliteDelivery
 from family_culture_bot.infrastructure.sqlite.family_accounts import (
     SqliteFamilyAccounts,
 )
+from family_culture_bot.infrastructure.sqlite.llm_usage_log import SqliteLlmUsageLog
 from family_culture_bot.infrastructure.sqlite.planned_activities import (
     SqlitePlannedActivities,
 )
 from family_culture_bot.infrastructure.telegram.telegram_message_sender import (
     TelegramMessageSender,
+)
+from family_culture_bot.presentation.cli.llm_usage_summary import (
+    format_llm_usage_summary,
+    parse_llm_usage_days,
 )
 from family_culture_bot.presentation.schedule.weekly_schedule import (
     ScheduleConfigError,
@@ -145,6 +161,10 @@ _LANGFUSE_PUBLIC_KEY = "LANGFUSE_PUBLIC_KEY"
 _LANGFUSE_SECRET_KEY = "LANGFUSE_SECRET_KEY"
 _LANGFUSE_BASE_URL = "LANGFUSE_BASE_URL"
 _LANGFUSE = (_LANGFUSE_PUBLIC_KEY, _LANGFUSE_SECRET_KEY, _LANGFUSE_BASE_URL)
+_LLM_USAGE_COMMAND = "llm-usage"
+_LLM_USAGE_USAGE = (
+    f"Uso: python -m family_culture_bot [{_LLM_USAGE_COMMAND} [--days N]]"
+)
 _REQUIRED = (_TOKEN, _MASTER_KEY, _CONTROLLER_CONTACT, _DATABASE_PATH)
 _DEFAULT_SEND_TIME = "09:00"
 _DEFAULT_MAX_USERS = 4
@@ -186,10 +206,36 @@ def _parse_max_users(text: str) -> int | None:
     return int(text)
 
 
-def main(environ: Mapping[str, str] | None = None) -> int:
+def _show_llm_usage(environ: Mapping[str, str], args: Sequence[str]) -> int:
+    """Imprime el resumen de consumo de IA; solo necesita la base de datos."""
+    days = parse_llm_usage_days(args, find_llm_usage_retention_days())
+    if days is None:
+        return _fail(_LLM_USAGE_USAGE, _CONFIG_ERROR_EXIT)
+    if not _read_variable(environ, _DATABASE_PATH):
+        return _fail(
+            f"Falta la variable de entorno {_DATABASE_PATH}.", _CONFIG_ERROR_EXIT
+        )
+    try:
+        database = SqliteDatabase(Path(_read_variable(environ, _DATABASE_PATH)))
+        rows = find_llm_usage_summary(
+            log=SqliteLlmUsageLog(database, {}, now=lambda: datetime.now(_MADRID)),
+            today=datetime.now(_MADRID).date(),
+            days=days,
+        )
+    except DatabaseError as error:
+        return _fail(str(error), _FAILURE_EXIT)
+    print(format_llm_usage_summary(rows, days))
+    return 0
+
+
+def main(environ: Mapping[str, str] | None = None, argv: Sequence[str] = ()) -> int:
     """Arranca el programador semanal y el long polling para varias familias."""
     environ = os.environ if environ is None else environ
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s %(message)s")
+    if argv:
+        if argv[0] != _LLM_USAGE_COMMAND:
+            return _fail(_LLM_USAGE_USAGE, _CONFIG_ERROR_EXIT)
+        return _show_llm_usage(environ, argv[1:])
     missing = [name for name in _REQUIRED if not _read_variable(environ, name)]
     if missing:
         return _fail(
@@ -232,6 +278,7 @@ def main(environ: Mapping[str, str] | None = None) -> int:
         notice = find_privacy_notice(
             YamlPrivacyNoticeReader(_read_variable(environ, _CONTROLLER_CONTACT))
         )
+        llm_prices = YamlLlmPriceReader().find_llm_prices()
     except DomainError as error:
         return _fail(str(error), _CONFIG_ERROR_EXIT)
 
@@ -239,6 +286,12 @@ def main(environ: Mapping[str, str] | None = None) -> int:
         database = SqliteDatabase(Path(_read_variable(environ, _DATABASE_PATH)))
     except DatabaseError as error:
         return _fail(str(error), _FAILURE_EXIT)
+    llm_usage_log = SqliteLlmUsageLog(
+        database, llm_prices, now=lambda: datetime.now(_MADRID)
+    )
+    recorders: list[LlmUsageRecorder] = [llm_usage_log]
+    if usage_recorder is not None:
+        recorders.append(usage_recorder)
     accounts = SqliteFamilyAccounts(database)
     log = SqliteDeliveryLog(database)
     plans = SqlitePlannedActivities(database)
@@ -254,7 +307,7 @@ def main(environ: Mapping[str, str] | None = None) -> int:
         claude_model=_read_variable(environ, _CLAUDE_MODEL) or DEFAULT_CLAUDE_MODEL,
         gemini_model=_read_variable(environ, _GEMINI_MODEL) or DEFAULT_GEMINI_MODEL,
         area_map=area_map,
-        usage_recorder=usage_recorder,
+        usage_recorder=LlmUsageRecorderGroup(tuple(recorders)),
     )
 
     failures: list[BaseException] = []
@@ -430,4 +483,4 @@ def _exit_code(failures: list[BaseException]) -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(main(argv=sys.argv[1:]))

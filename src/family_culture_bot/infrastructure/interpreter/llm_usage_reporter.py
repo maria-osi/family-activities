@@ -1,8 +1,10 @@
 import json
 import time
 from collections.abc import Callable
-from http import HTTPStatus
 
+from family_culture_bot.application.answer_activity_question import (
+    QueryInterpreterFailure,
+)
 from family_culture_bot.application.llm_usage_recorder import (
     LlmUsage,
     LlmUsageRecorder,
@@ -50,10 +52,18 @@ class LlmUsageReporter:
     def start(self) -> float:
         return self._clock()
 
-    def report(self, model: str, started: float, status: int, raw: bytes) -> None:
+    def report(
+        self,
+        model: str,
+        started: float,
+        raw: bytes | None,
+        failure: QueryInterpreterFailure | None,
+    ) -> None:
         if self._recorder is None:
             return
-        input_tokens, output_tokens = self._read_counts(raw)
+        input_tokens, output_tokens = (
+            (None, None) if raw is None else self._read_counts(raw)
+        )
         self._recorder.record_llm_usage(
             LlmUsage(
                 provider=self._provider,
@@ -61,6 +71,7 @@ class LlmUsageReporter:
                 input_tokens=input_tokens,
                 output_tokens=output_tokens,
                 latency_ms=max(0, round((self._clock() - started) * 1000)),
-                succeeded=status == HTTPStatus.OK,
+                succeeded=failure is None,
+                failure=failure,
             )
         )

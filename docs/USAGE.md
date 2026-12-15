@@ -35,6 +35,34 @@ preguntas. El límite se aplica solo a las preguntas culturales, también cuando
 se lanzan desde un ejemplo: cinco preguntas por minuto y chat. La configuración,
 el alta, los comandos y la agenda no consumen ese cupo.
 
+## Resumen de consumo de IA
+
+Cada intento de llamada a Groq, OpenAI, Claude o Gemini suma en la base del bot
+los totales del día (hora de Madrid), por proveedor y resultado: éxito o el
+tipo de fallo (`quota`, `rejected_key`, `http_status`, `timeout`, `network` o
+`invalid_shape`). Cada reintento cuenta como una llamada. Las preguntas que
+resuelve el intérprete local o que superan los 300 caracteres no llaman al
+proveedor y no cuentan.
+
+La persona titular consulta el resumen desde la línea de órdenes, con acceso a
+la base; ningún comando de Telegram lo muestra:
+
+```sh
+python -m family_culture_bot llm-usage [--days N]
+```
+
+`N` va de 1 a 90 y por defecto es 7. Solo hace falta `DATABASE_PATH`. Para cada
+día y proveedor, el resumen muestra llamadas, éxitos, fallos por tipo, latencia
+media y máxima, tokens de entrada y de salida y coste estimado en dólares, y
+señala las llamadas sin recuento de tokens y las de modelos sin precio. Al final
+da el total por proveedor del periodo. El coste es una estimación con los
+precios de `config/llm_prices.yml` vigentes al registrar cada llamada; no
+sustituye a la factura del proveedor.
+
+Sin datos en el periodo, lo dice y sale con 0. Un `--days` fuera de rango o no
+numérico, u otro subcomando, sale con 2 y muestra el uso en la salida de error
+sin arrancar el bot.
+
 ## Comandos
 
 - `/agenda`: muestra las actividades que la familia ha guardado, ordenadas por

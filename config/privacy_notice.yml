@@ -2,7 +2,7 @@
 # /privacidad y antes de pedir la clave del proveedor. `version` se guarda con cada
 # consentimiento: súbela cuando cambie el sentido de un texto.
 # `{controller_contact}` se sustituye por la variable CONTROLLER_CONTACT.
-version: "2026-12-15-rights"
+version: "2026-12-15-llm-usage"
 
 basic: |-
   Antes de empezar, esto es lo básico sobre tus datos.
@@ -30,7 +30,7 @@ full: |-
   • Consentimientos con su fecha y versión: demostrar que los diste. Hasta /borrar.
   • Viernes enviados y huellas de las fichas: no repetirte actividades. 56 días.
   • Actividades de tu agenda personal: recordar tus planes. Hasta que las quites, vacíes la agenda o uses /borrar.
-  • Datos técnicos de consumo de IA, sin identificarte: proveedor, modelo, número de tokens, duración y resultado de cada llamada. Sirven para controlar el gasto y el funcionamiento. Se conservan según la retención del proyecto de Langfuse y no se vinculan a tu chat.
+  • Datos técnicos de consumo de IA, sin identificarte: totales diarios por proveedor y resultado (llamadas, duración, tokens y coste estimado). Sirven para controlar el gasto y el funcionamiento. Se guardan 90 días en la base del bot, sin vincularse a tu chat. Si la persona titular activa Langfuse, también se envían allí el proveedor, el modelo, los tokens, la duración y el resultado de cada llamada, con la retención de ese proyecto.
   • Datos bloqueados: lo que corriges o suprimes se reserva, sin uso, a disposición de jueces, tribunales, Ministerio Fiscal y autoridades de protección de datos durante 3 años desde el bloqueo; después se destruye.
   No guardo el texto de tus preguntas, ni nombres, ni apellidos, ni fechas de nacimiento.
 
