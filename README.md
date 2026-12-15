@@ -63,6 +63,8 @@ Comandos principales:
 - `/agenda`: muestra las actividades guardadas y permite quitarlas o vaciar la lista.
 - `/perfil`: sustituye distrito y franja de edad.
 - `/clave`: cambia o elimina el proveedor y la clave de IA.
+- `/exportar`: envía tus datos en JSON, sin la clave.
+- `/limitar` y `/reanudar`: conserva tus datos sin usarlos, o levanta la limitación.
 - `/borrar`: retira los consentimientos y suprime los datos de uso.
 
 Consulta [`docs/USAGE.md`](docs/USAGE.md) para el flujo completo.

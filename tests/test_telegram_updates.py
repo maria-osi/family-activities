@@ -160,6 +160,9 @@ class Harness:
             remove_key=self.action("remove_key"),
             restart_profile=self.action("restart_profile"),
             erase_data=self.action("erase_data"),
+            export_data=self.action("export_data"),
+            restrict_processing=self.action("restrict_processing"),
+            resume_processing=self.action("resume_processing"),
             show_privacy=self.action("show_privacy"),
             show_configuration=self.action("show_configuration"),
             show_plan=self.action("show_plan"),
@@ -325,6 +328,22 @@ def test_borrar_and_privacidad_work_in_every_step(step: ChatStep) -> None:
     harness.run()
 
     assert harness.effects == [("erase_data", CHAT), ("show_privacy", CHAT)]
+
+
+@pytest.mark.parametrize("step", list(ChatStep))
+def test_data_rights_commands_work_in_every_step(step: ChatStep) -> None:
+    harness = Harness(
+        ok(message(1, "/exportar"), message(2, "/limitar"), message(3, "/reanudar")),
+        step=step,
+    )
+
+    harness.run()
+
+    assert harness.effects == [
+        ("export_data", CHAT),
+        ("restrict_processing", CHAT),
+        ("resume_processing", CHAT),
+    ]
 
 
 def test_pending_steps_take_their_answer_and_repeat_otherwise() -> None:

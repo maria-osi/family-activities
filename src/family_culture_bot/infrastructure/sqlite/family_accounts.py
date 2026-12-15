@@ -201,7 +201,7 @@ class SqliteFamilyAccounts:
         with self._database.transaction() as connection:
             rows = connection.execute(
                 f"SELECT chat_id FROM families WHERE state IN ({placeholders})"
-                " ORDER BY chat_id",
+                " AND processing_restricted = 0 ORDER BY chat_id",
                 _DELIVERY_STATES,
             ).fetchall()
         return tuple(row[0] for row in rows)
@@ -249,6 +249,21 @@ class SqliteFamilyAccounts:
         if row is None:
             return MessageRate()
         return MessageRate(_parse_time(row[0]), row[1] or 0)
+
+    def find_processing_restricted(self, chat_id: int) -> bool:
+        with self._database.transaction() as connection:
+            row = connection.execute(
+                "SELECT processing_restricted FROM families WHERE chat_id = ?",
+                (chat_id,),
+            ).fetchone()
+        return row is not None and bool(row[0])
+
+    def save_processing_restriction(self, chat_id: int, restricted: bool) -> None:
+        with self._database.transaction() as connection:
+            connection.execute(
+                "UPDATE families SET processing_restricted = ? WHERE chat_id = ?",
+                (int(restricted), chat_id),
+            )
 
     def find_last_update_id(self) -> int | None:
         with self._database.transaction() as connection:

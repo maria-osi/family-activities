@@ -104,7 +104,10 @@ Ante un incidente:
 1. detén el servicio si seguir procesando aumenta el riesgo;
 2. rota `TELEGRAM_BOT_TOKEN` o `LLM_KEY_MASTER_KEY` cuando corresponda;
 3. conserva solo la evidencia técnica necesaria, sin copiar datos personales;
-4. evalúa alcance y obligaciones de notificación;
+4. evalúa alcance y obligaciones de notificación: si hay riesgo para las
+   familias, avisa a la Agencia Española de Protección de Datos en un máximo de
+   72 horas y, si el riesgo es alto, a las familias afectadas; anota toda
+   brecha en el registro de incidentes de la titular;
 5. redespliega y verifica el flujo con una cuenta de prueba.
 
 Fuente: [retención de logs](https://docs.railway.com/observability/logs),
