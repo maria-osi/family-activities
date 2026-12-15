@@ -11,6 +11,7 @@ from family_culture_bot.domain.llm_provider import LlmProvider
 from family_culture_bot.infrastructure.interpreter.http_query_interpreter import (
     INSTRUCTIONS,
     JSON_SCHEMA,
+    MAX_OUTPUT_TOKENS,
     TIMEOUT_SECONDS,
     Connection,
     HttpQueryInterpreter,
@@ -35,6 +36,7 @@ def _payload(model: str, question: str) -> dict[str, object]:
         "contents": [{"role": "user", "parts": [{"text": question}]}],
         "generationConfig": {
             "temperature": 0,
+            "maxOutputTokens": MAX_OUTPUT_TOKENS,
             "responseMimeType": "application/json",
             "responseSchema": JSON_SCHEMA,
         },

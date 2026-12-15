@@ -35,18 +35,25 @@ _MAX_RESPONSE_BYTES = 64 * 1024
 _MAX_ATTEMPTS = 2
 _MAX_QUESTION_CHARS = 300
 _MAX_FIELD_CHARS = 100
+# gpt-oss razona antes de responder y esos tokens cuentan en el tope: con 200 el
+# JSON podría cortarse. 512 sigue siendo unas 17 veces la respuesta esperada.
+_MAX_COMPLETION_TOKENS = 512
+# Con esfuerzo por defecto, gpt-oss gasta casi los 512 tokens razonando y Groq
+# responde 400 json_validate_failed. Otros modelos no aceptan el parámetro.
+_REASONING_MODEL_PREFIX = "openai/gpt-oss"
+_REASONING_EFFORT = "low"
 _FIELDS = frozenset({"area", "date_phrase"})
 
 _INSTRUCTIONS = (
-    "Extrae de una pregunta en español sobre actividades infantiles la zona y la "
-    "fecha que menciona. Devuelve solo JSON con las claves area y date_phrase. "
+    "Extrae de una pregunta sobre actividades infantiles, que puede estar escrita "
+    "en cualquier idioma, la zona y la fecha que menciona. Devuelve solo JSON con las claves area y date_phrase. "
     "area: solo el nombre del lugar (barrio o distrito), tal como lo escribe la "
     "pregunta, sin «en», «por», «cerca de» ni «zona de»; si la pregunta se "
     "refiere a la zona de quien pregunta, escribe «mi zona»; si no nombra ningún "
     "lugar, null. Palabras como «familia», «casa», «bici», «metro», «coche», "
     "«autobús», «tren», «grupo», «inglés», «español», «directo» o «aquí» no son "
     "una zona: en ese caso area es null. "
-    "date_phrase: reescribe la fecha con una de estas formas: «hoy», «mañana», "
+    "date_phrase: reescribe la fecha siempre en español con una de estas formas: «hoy», «mañana», "
     "«pasado mañana», «esta tarde», «mañana por la tarde», «este sábado» (o "
     "cualquier día de la semana), «próximo sábado» o «el sábado que viene» (o "
     "cualquier día de la semana), «en N días» o «dentro de N días» (N de 1 a "
@@ -156,17 +163,19 @@ class GroqQueryInterpreter:
             raise QueryInterpreterError(
                 failure=QueryInterpreterFailure.QUESTION_TOO_LONG
             )
-        body = json.dumps(
-            {
-                "model": self._model,
-                "messages": [
-                    {"role": "system", "content": _INSTRUCTIONS},
-                    {"role": "user", "content": text},
-                ],
-                "response_format": _RESPONSE_FORMAT,
-                "temperature": 0,
-            }
-        ).encode("utf-8")
+        payload: dict[str, object] = {
+            "model": self._model,
+            "messages": [
+                {"role": "system", "content": _INSTRUCTIONS},
+                {"role": "user", "content": text},
+            ],
+            "response_format": _RESPONSE_FORMAT,
+            "temperature": 0,
+            "max_completion_tokens": _MAX_COMPLETION_TOKENS,
+        }
+        if self._model.startswith(_REASONING_MODEL_PREFIX):
+            payload["reasoning_effort"] = _REASONING_EFFORT
+        body = json.dumps(payload).encode("utf-8")
         fields = self._request_fields(body)
         result = interpret_activity_question_phrases(
             text,

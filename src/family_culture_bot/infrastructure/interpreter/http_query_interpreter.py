@@ -25,19 +25,24 @@ from family_culture_bot.infrastructure.interpreter.local_query_interpreter impor
 TIMEOUT_SECONDS = 10
 MAX_RESPONSE_BYTES = 64 * 1024
 MAX_ATTEMPTS = 2
+# Tope de tokens de salida: el JSON de respuesta ocupa unos 30 tokens. Acotarlo
+# limita el gasto si una pregunta intenta provocar una respuesta larga. Se deja
+# en 512 porque, con un modelo que razona (OpenAI serie o, Gemini 2.5), esos
+# tokens cuentan en el tope y con menos el JSON podría cortarse.
+MAX_OUTPUT_TOKENS = 512
 MAX_QUESTION_CHARS = 300
 MAX_FIELD_CHARS = 100
 
 INSTRUCTIONS = (
-    "Extrae de una pregunta en español sobre actividades infantiles la zona y la "
-    "fecha que menciona. Devuelve solo JSON con las claves area y date_phrase. "
+    "Extrae de una pregunta sobre actividades infantiles, que puede estar escrita "
+    "en cualquier idioma, la zona y la fecha que menciona. Devuelve solo JSON con las claves area y date_phrase. "
     "area: solo el nombre del lugar (barrio o distrito), tal como lo escribe la "
     "pregunta, sin «en», «por», «cerca de» ni «zona de»; si la pregunta se "
     "refiere a la zona de quien pregunta, escribe «mi zona»; si no nombra ningún "
     "lugar, null. Palabras como «familia», «casa», «bici», «metro», «coche», "
     "«autobús», «tren», «grupo», «inglés», «español», «directo» o «aquí» no son "
     "una zona: en ese caso area es null. "
-    "date_phrase: reescribe la fecha con una de estas formas: «hoy», «mañana», "
+    "date_phrase: reescribe la fecha siempre en español con una de estas formas: «hoy», «mañana», "
     "«pasado mañana», «esta tarde», «mañana por la tarde», «este sábado» (o "
     "cualquier día de la semana), «próximo sábado» o «el sábado que viene» (o "
     "cualquier día de la semana), «en N días» o «dentro de N días» (N de 1 a "

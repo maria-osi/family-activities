@@ -26,7 +26,13 @@ MODEL = "modelo-ficticio"
 QUESTION = "el sábado que viene por el centro"
 AREA_MAP = AreaMap({"Hortaleza": ("Valdebebas",), "Centro": ("Sol",), "Retiro": ()})
 HOME = "Zona-Centinela-Alfa"
-TOP_LEVEL_KEYS = {"model", "messages", "response_format", "temperature"}
+TOP_LEVEL_KEYS = {
+    "model",
+    "messages",
+    "response_format",
+    "temperature",
+    "max_completion_tokens",
+}
 
 
 def reply(fields: object, status: int = 200) -> tuple[int, bytes]:
@@ -112,6 +118,16 @@ def interpret(
     )
 
 
+def test_gpt_oss_models_ask_for_low_reasoning_effort() -> None:
+    network = Network(fields())
+
+    make(network, model="openai/gpt-oss-20b").interpret_activity_question(
+        QUESTION, today=MONDAY
+    )
+
+    assert network.body["reasoning_effort"] == "low"
+
+
 def test_resolves_fields_with_local_rules() -> None:
     network = Network(fields())
 
@@ -150,6 +166,8 @@ def test_request_carries_only_whitelisted_fields() -> None:
     assert set(body) == TOP_LEVEL_KEYS
     assert body["model"] == MODEL
     assert body["temperature"] == 0
+    assert body["max_completion_tokens"] == 512
+    assert "reasoning_effort" not in body
     roles = [message["role"] for message in body["messages"]]
     assert roles == ["system", "user"]
     assert body["messages"][1] == {"role": "user", "content": QUESTION}

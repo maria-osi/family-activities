@@ -97,6 +97,7 @@ def answer_activity_question(
         question, today=today, home_area=profile.home_area
     )
     ai_interpreted = False
+    ai_unavailable = False
     if (
         fallback_interpreter is not None
         and isinstance(interpreted, ClarificationRequest)
@@ -110,12 +111,19 @@ def answer_activity_question(
         except QueryInterpreterError as error:
             failure = error.failure.value if error.failure is not None else "unknown"
             _LOGGER.warning("event=query_interpreter_failed failure=%s", failure)
+            # Con la clave rechazada ya sale el aviso propio de la clave.
+            ai_unavailable = error.failure is not QueryInterpreterFailure.REJECTED_KEY
     if isinstance(interpreted, ClarificationRequest):
         kind = _KIND_BY_TOPIC[interpreted.topic]
         sender.send_message(
             chat_id,
             compose_activity_answer(
-                kind, (), today, today, ai_interpreted=ai_interpreted
+                kind,
+                (),
+                today,
+                today,
+                ai_interpreted=ai_interpreted,
+                ai_unavailable=ai_unavailable,
             ),
         )
         return kind
