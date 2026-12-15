@@ -30,20 +30,44 @@ def make(network: Network) -> LangfuseUsageRecorder:
     )
 
 
-def test_recorder_sends_only_metadata_with_basic_auth() -> None:
-    network = Network((207, b"{}"))
+def attributes(network: Network) -> dict[str, dict[str, str]]:
+    span = network.body["resourceSpans"][0]["scopeSpans"][0]["spans"][0]
+    return {item["key"]: item["value"] for item in span["attributes"]}
+
+
+def test_recorder_sends_only_metadata_as_otlp_with_basic_auth() -> None:
+    network = Network((200, b"{}"))
 
     make(network).record_llm_usage(USAGE)
 
     method, path, _, headers = network.request
-    assert (method, path) == ("POST", "/api/public/ingestion")
+    assert (method, path) == ("POST", "/api/public/otel/v1/traces")
     assert headers["Authorization"].startswith("Basic ")
+    assert headers["x-langfuse-ingestion-version"] == "4"
     assert "sk-fake" not in json.dumps(network.body)
-    generation = network.body["batch"][1]["body"]
-    assert generation["model"] == "gpt-test"
-    assert generation["usageDetails"] == {"input": 12, "output": 5}
-    assert generation["metadata"] == {"provider": "openai"}
-    assert generation["level"] == "DEFAULT"
+    found = attributes(network)
+    assert found["langfuse.observation.type"] == {"stringValue": "generation"}
+    assert found["langfuse.observation.model.name"] == {"stringValue": "gpt-test"}
+    assert json.loads(found["langfuse.observation.usage_details"]["stringValue"]) == {
+        "input": 12,
+        "output": 5,
+    }
+    assert found["langfuse.observation.metadata.provider"] == {"stringValue": "openai"}
+    assert "langfuse.observation.level" not in found
+    span = network.body["resourceSpans"][0]["scopeSpans"][0]["spans"][0]
+    assert int(span["endTimeUnixNano"]) - int(span["startTimeUnixNano"]) == 250_000_000
+    assert span["status"] == {"code": 1}
+
+
+def test_recorder_marks_failed_calls_as_errors() -> None:
+    network = Network((200, b"{}"))
+    failed = LlmUsage(LlmProvider.OPENAI, "gpt-test", None, None, 40, False)
+
+    make(network).record_llm_usage(failed)
+
+    found = attributes(network)
+    assert found["langfuse.observation.level"] == {"stringValue": "ERROR"}
+    assert "langfuse.observation.usage_details" not in found
 
 
 def test_recorder_never_raises_when_langfuse_fails(caplog) -> None:
