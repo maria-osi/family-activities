@@ -109,7 +109,13 @@ canales se ignoran sin guardar datos ni responder.
 
 ## Fallos de las agendas
 
-Si falla una fuente, el resumen usa las demás e incluye un aviso. Si fallan
-todas, responde con el mensaje de servicio degradado. Las fichas conservan fecha
-y enlace verificable, y el historial evita repetir las ya enviadas a la misma
-familia.
+El bot guarda en SQLite las actividades que lee de cada agenda y las renueva en
+cada lectura correcta. Si una agenda falla, usa lo guardado de su última lectura
+correcta e incluye el aviso de fuente caída. Si no tiene nada guardado, el
+resumen usa las demás agendas con el mismo aviso. Si fallan todas y ninguna
+tiene nada guardado, responde con el mensaje de servicio degradado. Cada
+actividad guardada se retira pasados 7 días desde su fecha final o, si no la
+tiene, desde la de inicio.
+
+Las fichas conservan fecha y enlace verificable, y el historial evita repetir
+las ya enviadas a la misma familia.

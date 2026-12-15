@@ -6,7 +6,7 @@ import sys
 import threading
 import time
 from collections.abc import Callable, Mapping, Sequence
-from datetime import datetime
+from datetime import date, datetime
 from functools import partial
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -40,6 +40,9 @@ from family_culture_bot.application.find_llm_usage_summary import (
 from family_culture_bot.application.llm_usage_recorder import (
     LlmUsageRecorder,
     LlmUsageRecorderGroup,
+)
+from family_culture_bot.application.persist_activity_catalog import (
+    PersistedActivitySource,
 )
 from family_culture_bot.application.privacy_notice import find_privacy_notice
 from family_culture_bot.application.profile_defaults import find_profile_defaults
@@ -116,6 +119,9 @@ from family_culture_bot.infrastructure.profiles.yaml_profile_defaults_reader imp
 from family_culture_bot.infrastructure.sources.madrid_activity_source import (
     MadridActivitySource,
     madrid_libraries_source,
+)
+from family_culture_bot.infrastructure.sqlite.activity_catalog import (
+    SqliteActivityCatalog,
 )
 from family_culture_bot.infrastructure.sqlite.database import (
     DatabaseError,
@@ -295,7 +301,27 @@ def main(environ: Mapping[str, str] | None = None, argv: Sequence[str] = ()) -> 
     accounts = SqliteFamilyAccounts(database)
     log = SqliteDeliveryLog(database)
     plans = SqlitePlannedActivities(database)
-    source = CombinedActivitySource((MadridActivitySource(), madrid_libraries_source()))
+    catalog = SqliteActivityCatalog(database)
+
+    def today() -> date:
+        return datetime.now(_MADRID).date()
+
+    source = CombinedActivitySource(
+        (
+            PersistedActivitySource(
+                MadridActivitySource(),
+                catalog,
+                source_key="madrid_agenda",
+                today=today,
+            ),
+            PersistedActivitySource(
+                madrid_libraries_source(),
+                catalog,
+                source_key="madrid_libraries",
+                today=today,
+            ),
+        )
+    )
     sender = TelegramMessageSender(token, sleep=time.sleep)
     try:
         publish_bot_description(sender)

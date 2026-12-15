@@ -573,5 +573,5 @@ def test_partial_source_failure_sends_activities_with_a_warning() -> None:
             partial_failure=True,
         ).text
     ]
-    assert "Aviso" in sender.sent[0]
+    assert "Ojo" in sender.sent[0]
     assert log.confirmed[FRIDAY] == (fingerprint(make("viernes")),)

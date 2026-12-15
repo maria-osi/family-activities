@@ -53,7 +53,7 @@ _WEEKDAYS = (
 )
 
 PARTIAL_FAILURE_NOTICE = (
-    "Aviso: no he podido consultar alguna de las agendas, "
+    "⚠️ Ojo: no he podido consultar alguna de las agendas, "
     "así que puede faltar alguna actividad."
 )
 

@@ -52,7 +52,9 @@ SQLite guarda:
 - totales diarios de consumo de IA en `llm_usage_daily` (migración
   `005_add_llm_usage_daily.sql`): una fila por día, proveedor y resultado, con
   llamadas, latencia, tokens y coste estimado, sin `chat_id`, texto, clave ni
-  modelo. Se registran con o sin las variables `LANGFUSE_*`.
+  modelo. Se registran con o sin las variables `LANGFUSE_*`;
+- catálogo de actividades de cada agenda en `activity_catalog` (migración
+  `006_add_activity_catalog.sql`), sin datos de las familias.
 
 Las migraciones numeradas están en
 `src/family_culture_bot/infrastructure/sqlite/migrations/` y se aplican al
@@ -65,6 +67,7 @@ Conservación:
 
 - envíos y huellas: 56 días;
 - altas sin completar: 7 días;
+- catálogo de actividades de las agendas: 7 días;
 - totales de consumo de IA: 90 días;
 - datos bloqueados: 3 años. Al cambiar o quitar el proveedor, la clave anterior,
   su ciphertext y su IV se destruyen; solo se bloquean el proveedor, la evidencia

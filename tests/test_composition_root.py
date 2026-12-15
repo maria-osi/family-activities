@@ -124,7 +124,7 @@ def test_main_wiring(recorder: Recorder, tmp_path: Path) -> None:
     assert recorder.built.count("schedule") == 1
     assert recorder.sender_token == TOKEN
     assert len(recorder.descriptions) == 1
-    assert "actividades culturales infantiles" in recorder.descriptions[0][0]
+    assert "planes culturales para peques" in recorder.descriptions[0][0]
     schedule = recorder.schedule
     assert schedule["send_time"] == time(8, 15)
     assert recorder.stop_at_schedule_start is False
@@ -138,7 +138,12 @@ def test_main_wiring(recorder: Recorder, tmp_path: Path) -> None:
     weekly = recorder.weekly
     assert weekly["friday"] == FRIDAY
     assert type(weekly["source"]).__name__ == "CombinedActivitySource"
-    assert [type(inner).__name__ for inner in weekly["source"]._sources] == [
+    persisted = weekly["source"]._sources
+    assert [type(inner).__name__ for inner in persisted] == [
+        "PersistedActivitySource",
+        "PersistedActivitySource",
+    ]
+    assert [type(inner._source).__name__ for inner in persisted] == [
         "FakeSource",
         "FakeLibrariesSource",
     ]
@@ -438,7 +443,7 @@ def test_actions_answer_with_the_family_profile(
     assert type(call["interpreter_factory"]).__name__ == (
         "ProviderQueryInterpreterFactory"
     )
-    assert recorder.sent[0][1].plain_text.startswith("Cómo preguntar")
+    assert recorder.sent[0][1].plain_text.startswith("💡 Cómo preguntar")
 
 
 def test_provider_models_come_from_the_environment(

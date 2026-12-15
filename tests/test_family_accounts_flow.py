@@ -411,7 +411,7 @@ def test_provider_selection_shows_its_notice_before_requesting_the_key(
     accept_groq_consent(CHAT, at=NOW, **dependencies)
 
     assert sender.sent[-1][1].plain_text.startswith(
-        f"Envía tu clave de {provider.public_name}"
+        f"🔑 Envíame tu clave de {provider.public_name}"
     )
 
 

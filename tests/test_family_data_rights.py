@@ -74,7 +74,7 @@ def test_restriction_excludes_the_chat_from_weekly_and_questions(
         today=TODAY,
     )
     assert kind is None
-    assert "limitado" in sender.texts()
+    assert "en pausa" in sender.texts()
 
     resume_family_processing(CHAT, accounts=accounts, sender=sender)
 
