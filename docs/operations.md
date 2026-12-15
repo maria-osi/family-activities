@@ -16,9 +16,9 @@ polling de Telegram, una réplica y un volumen SQLite montado en `/data`.
 
 El plan Hobby tiene un compromiso mínimo de 5 USD al mes e incluye 5 USD de
 uso; el exceso se cobra aparte. La medición inicial del proyecto fue inferior a
-un céntimo y aún no representa una semana completa. No había límite de uso del
-workspace configurado: la titular debe decidir y activar un límite antes de
-ampliar el acceso.
+un céntimo y aún no representa una semana completa. La titular declaró el 15 de
+diciembre de 2026 que activó un límite de uso del workspace y conserva la
+captura como evidencia.
 
 Fuentes consultadas el 14 de diciembre de 2026:
 
@@ -77,7 +77,8 @@ Tras integrar en `main`:
 ## Copias y restauración
 
 Railway permite copias manuales y programadas de volúmenes. Para un volumen
-SQLite no hay calendario por defecto. Las copias diarias se conservan 6 días,
+SQLite no hay calendario por defecto; la titular declaró el 15 de diciembre de
+2026 que decidió el suyo. Las copias diarias se conservan 6 días,
 las semanales 27 y las mensuales 89 según la documentación consultada. Activa
 solo el calendario que la titular haya decidido y registra la fecha de cada
 restauración.

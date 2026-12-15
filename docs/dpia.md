@@ -179,9 +179,9 @@ Sin ellas no sale ningún dato y esta sección no aplica.
   copias en otra región de la UE. La titular debe usar siempre esa región y
   revisar la lista de subencargados. No debe apuntar `LANGFUSE_BASE_URL` a la región
   de EE. UU. sin una base de transferencia documentada.
-- **Conservación (RGPD 5.1.e):** la titular debe fijar en el proyecto la menor
-  retención que permita controlar costes (propuesta: 30 días). No hay un periodo
-  verificado para el plan Hobby.
+- **Conservación (RGPD 5.1.e):** la titular declaró el 15 de diciembre de 2026 que fijó en el proyecto la menor
+  retención que permite controlar costes (propuesta: 30 días). Esta DPIA no
+  verifica un periodo del plan Hobby.
 - **Transparencia (RGPD 13 y 14) y registro (RGPD 30):** el aviso del alta y la descripción del perfil
   (versión `2026-12-15-llm-usage`) nombra a Langfuse, los datos
   técnicos, la base y el derecho de oposición. La titular debe añadir el
@@ -221,9 +221,10 @@ La portabilidad y la limitación se automatizan con `/exportar`, `/limitar` y
 
 ## Copias y logs
 
-El volumen del piloto no tiene una copia programada documentada. Railway permite
-copias manuales y calendarios diarios, semanales y mensuales; cualquier copia
-puede contener datos que después se hayan suprimido. La restauración exige
+La titular declaró el 15 de diciembre de 2026 que decidió el calendario de copias
+y probó la restauración. Railway permite copias manuales y calendarios diarios,
+semanales y mensuales; cualquier copia puede contener datos que después se hayan
+suprimido. La restauración exige
 reaplicar las solicitudes posteriores a la copia antes de reabrir el servicio.
 
 Railway conserva logs del plan Hobby 7 días. Por diseño solo contienen eventos
@@ -290,10 +291,10 @@ o la lista de subencargados. Cada revisión actualiza la fecha de la cabecera.
 | --- | --- | --- |
 | Acceso cruzado entre familias | Clave primaria, puertos por `chat_id`, AES-GCM asociado y tests | Un fallo de aplicación futuro puede romper el aislamiento |
 | Exposición de una clave | Borrado del mensaje, cifrado, variables y logs mínimos | Telegram conserva el mensaje si `deleteMessage` falla |
-| Pérdida o corrupción del volumen | Volumen persistente y procedimiento de copias | Aún falta decidir y probar el calendario |
+| Pérdida o corrupción del volumen | Volumen persistente, calendario de copias y procedimiento de restauración | Las copias pueden contener datos suprimidos; la titular declaró calendario y prueba el 15 de diciembre de 2026 |
 | Restaurar datos suprimidos | Bloqueo y procedimiento de restauración | Requiere registro operativo de solicitudes posteriores |
 | Transferencia internacional | DPF o mecanismo contractual aplicable; cuenta comercial y DPA exigidos para IA | Cambios de certificación, contrato, DPA o subencargados |
-| Coste o abuso | Tope de familias, límite por chat y una réplica; totales diarios locales con coste estimado y resumen `llm-usage`; Langfuse, si se activa, muestra tokens y coste por modelo | Solo observa: no hay límite de gasto del workspace configurado; el coste es estimado y los modelos sin precio en `config/llm_prices.yml` no suman coste |
+| Coste o abuso | Tope de familias, límite por chat y una réplica; totales diarios locales con coste estimado y resumen `llm-usage`; Langfuse, si se activa, muestra tokens y coste por modelo | Solo observa; el límite de gasto del workspace lo declaró activado la titular el 15 de diciembre de 2026; el coste es estimado y los modelos sin precio en `config/llm_prices.yml` no suman coste |
 | Totales de consumo vinculados a una familia | Tabla sin `chat_id`, texto, clave, modelo ni hora; 90 días; resumen solo por línea de órdenes | Con cuatro familias y pocas llamadas al día, un total diario podría delatar el uso de una familia concreta |
 | Fuga de datos hacia Langfuse | El puerto `LlmUsageRecorder` solo admite metadatos; host https, proyecto en la UE y fallos sin efecto sobre el bot | Un cambio futuro del adaptador podría ampliar lo que se envía |
 | Datos de menores | Franja sin nombre ni fecha; aceptación de adulto | Artículo 8 no aplicable: no hay dato identificable del menor ni uso del bot por el menor |
