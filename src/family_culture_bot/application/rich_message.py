@@ -18,6 +18,7 @@ class MessageButton:
 class RichMessage:
     spans: tuple[TextSpan, ...]
     buttons: tuple[MessageButton, ...] = ()
+    buttons_per_row: int = 1
 
     @property
     def plain_text(self) -> str:

@@ -11,7 +11,10 @@ from family_culture_bot.application.format_activity_cards import (
     format_activity_cards,
     format_short_range,
 )
-from family_culture_bot.application.plan_buttons import compose_add_to_plan_buttons
+from family_culture_bot.application.plan_buttons import (
+    PLAN_BUTTONS_PER_ROW,
+    compose_add_to_plan_buttons,
+)
 from family_culture_bot.application.rich_message import RichMessage, TextSpan
 from family_culture_bot.domain.weekly_delivery import find_delivery_window
 
@@ -80,5 +83,7 @@ def compose_weekly_digest(
         limit=TELEGRAM_MESSAGE_LIMIT,
         numbered=True,
     )
-    message = RichMessage(message.spans, compose_add_to_plan_buttons(included))
+    message = RichMessage(
+        message.spans, compose_add_to_plan_buttons(included), PLAN_BUTTONS_PER_ROW
+    )
     return WeeklyDigest(kind, message, included)
