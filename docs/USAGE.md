@@ -26,7 +26,10 @@ Una familia activa puede escribir preguntas de hasta 300 caracteres o pulsar
 los ejemplos de ayuda. El intérprete local resuelve zona y fecha. Solo cuando
 necesita ayuda y la familia tiene proveedor, clave y consentimiento coherentes,
 el adaptador elegido recibe el texto de la pregunta con esa clave; no recibe el
-perfil, la edad ni el `chat_id`.
+perfil, la edad ni el `chat_id`. Con la pregunta recibe también la lista de
+distritos del mapa de zonas, y la IA puede traducir una calle, plaza o monumento
+(«Gran Vía») al distrito donde está; el bot solo acepta un distrito que exista
+en el mapa.
 
 Si la configuración está incompleta, la clave no puede descifrarse o el proveedor
 rechaza o no puede procesar la petición, se usa el intérprete local y el bot
@@ -80,6 +83,7 @@ sin arrancar el bot.
   configuración activa. Al confirmar el cambio, la clave anterior se destruye;
   solo quedan bloqueados su huella irreversible, el proveedor y la evidencia
   del consentimiento durante tres años.
+- `/help` (o `/ayuda`, `/start`): muestra cómo preguntar, las fechas que entiende y ejemplos.
 - `/exportar`: envía en JSON los datos del chat, sin la clave cifrada.
 - `/limitar`: excluye el chat del envío semanal y de la IA, conservando los datos; `/reanudar` lo levanta.
 - `/borrar`: retira consentimientos, bloquea perfil, clave y envíos, elimina la

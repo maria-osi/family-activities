@@ -357,13 +357,13 @@ def test_phrases_unknown_area_asks_area() -> None:
 
 
 def test_phrases_area_missing_from_question_asks_area() -> None:
-    result = interpret_phrases("¿Qué hay hoy?", "Retiro", "hoy")
+    result = interpret_phrases("¿Qué hay hoy?", "Narnia", "hoy")
 
     assert result == clarification(ClarificationReason.UNKNOWN_AREA)
 
 
 def test_phrases_area_must_match_whole_words_in_question() -> None:
-    result = interpret_phrases("Planes en Retiros hoy", "Retiro", "hoy")
+    result = interpret_phrases("Planes en Narniaa hoy", "Narnia", "hoy")
 
     assert result == clarification(ClarificationReason.UNKNOWN_AREA)
 
@@ -624,3 +624,31 @@ def test_phrases_area_without_place_searches_all_areas(
     )
 
     assert result == question_in(district, date(2026, 12, 12))
+
+
+def test_district_deduced_by_the_ai_from_a_street_is_accepted() -> None:
+    area_map = AreaMap({"Centro": ("Sol",), "Chamberí": ("Almagro",)})
+
+    result = interpret_activity_question_phrases(
+        "el domingo estaré por Gran Vía, ¿qué actividades habrá cerca?",
+        area_phrase="Centro",
+        date_phrase="este domingo",
+        today=date(2026, 12, 15),
+        area_map=area_map,
+    )
+
+    assert isinstance(result, ActivityQuestion)
+    assert result.district == "Centro"
+    assert result.start_date == date(2026, 12, 20)
+
+
+def test_an_unknown_place_the_ai_cannot_place_is_still_rejected() -> None:
+    result = interpret_activity_question_phrases(
+        "el domingo por Narnia",
+        area_phrase="Atlantis",
+        date_phrase="este domingo",
+        today=date(2026, 12, 15),
+        area_map=AreaMap({"Centro": ("Sol",)}),
+    )
+
+    assert isinstance(result, QuestionClarification)

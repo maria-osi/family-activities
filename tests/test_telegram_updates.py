@@ -388,6 +388,8 @@ def test_active_chat_commands_and_questions() -> None:
     assert harness.effects == [
         ("request_key_change", CHAT),
         ("restart_profile", CHAT),
+        ("send_guide", CHAT, ChatGuide.HELP),
+        ("send_guide", CHAT, ChatGuide.HELP),
         ("show_configuration", CHAT),
         ("answer_question", CHAT, "¿Qué hay mañana?"),
     ]

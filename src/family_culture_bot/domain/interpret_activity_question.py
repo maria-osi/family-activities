@@ -105,12 +105,22 @@ def _find_phrase_district(
     if _has_only_non_area_words(remaining):
         return None
     question_tokens = normalize_question_text(question).split()
-    if not _contains_tokens(question_tokens, phrase_tokens):
+    if not _contains_tokens(question_tokens, phrase_tokens) and not _is_district_name(
+        phrase_tokens, area_map
+    ):
         return QuestionClarification(ClarificationReason.UNKNOWN_AREA)
     district = find_question_district(phrase_tokens, area_map)
     if district is None:
         return QuestionClarification(ClarificationReason.UNKNOWN_AREA)
     return district
+
+
+def _is_district_name(tokens: list[str], area_map: AreaMap) -> bool:
+    """Admite el distrito que la IA deduce de una calle o un monumento."""
+    return any(
+        normalize_question_text(name).split() == tokens
+        for name in area_map.find_district_names()
+    )
 
 
 def _has_only_non_area_words(tokens: list[str]) -> bool:
