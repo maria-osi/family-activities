@@ -21,6 +21,7 @@ class ErrorLabel(Enum):
     ACTIVITY_TEXT = "activity.text"
     ACTIVITY_DATES = "activity.dates"
     ACTIVITY_START_TIME = "activity.start_time"
+    ACTIVITY_LOCATION = "activity.location"
     ACTIVITY_AGE = "activity.age"
     ACTIVITY_PRICE = "activity.price"
     ACTIVITY_SOURCE_URL = "activity.source_url"
@@ -122,6 +123,10 @@ _ERRORS = {
     (ErrorLabel.ACTIVITY_START_TIME, ErrorReason.INVALID): (
         ErrorKind.VALIDATION,
         "La hora de inicio no es válida.",
+    ),
+    (ErrorLabel.ACTIVITY_LOCATION, ErrorReason.INVALID): (
+        ErrorKind.VALIDATION,
+        "Las coordenadas de la actividad no son válidas.",
     ),
     (ErrorLabel.ACTIVITY_AGE, ErrorReason.INVALID): (
         ErrorKind.VALIDATION,

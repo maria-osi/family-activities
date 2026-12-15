@@ -12,6 +12,7 @@ from family_culture_bot.application.find_cultural_activities import (
 )
 from family_culture_bot.domain.detect_recommended_age import detect_recommended_age
 from family_culture_bot.domain.models import CulturalActivity
+from family_culture_bot.domain.walking_distance import is_madrid_point
 
 _AGENDA_HOST = "datos.madrid.es"
 _CITY_AGENDA_PATH = (
@@ -91,6 +92,16 @@ def _district(value: object) -> str:
     return _required_text(unquote(name, errors="strict"))
 
 
+def _location(value: object) -> tuple[float | None, float | None]:
+    """Coordenadas de la ficha; si faltan o caen fuera de Madrid, ninguna."""
+    if not isinstance(value, dict):
+        return None, None
+    latitude, longitude = value.get("latitude"), value.get("longitude")
+    if is_madrid_point(latitude, longitude):
+        return float(latitude), float(longitude)
+    return None, None
+
+
 def _municipal_link(value: object) -> str:
     link = _required_text(value)
     if "\\" in link or any(
@@ -118,6 +129,7 @@ def _activity_summary(entry: object, source_name: str) -> CulturalActivitySummar
     age = detect_recommended_age(
         title, description if isinstance(description, str) else None
     )
+    latitude, longitude = _location(event.get("location"))
     activity = CulturalActivity(
         title=title,
         start_date=start_date,
@@ -130,6 +142,8 @@ def _activity_summary(entry: object, source_name: str) -> CulturalActivitySummar
         is_free=True if type(free) is int and free == 1 else None,
         min_age_years=age.min_years if age else None,
         max_age_years=age.max_years if age else None,
+        latitude=latitude,
+        longitude=longitude,
     )
     return CulturalActivitySummary(
         title=activity.title,
@@ -143,6 +157,8 @@ def _activity_summary(entry: object, source_name: str) -> CulturalActivitySummar
         is_free=activity.is_free,
         min_age_years=activity.min_age_years,
         max_age_years=activity.max_age_years,
+        latitude=latitude,
+        longitude=longitude,
     )
 
 

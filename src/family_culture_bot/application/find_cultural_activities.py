@@ -22,6 +22,7 @@ class ActivitySearchFilters:
     prefer_free: bool | None = None
     home_area: str | None = None
     nearby_areas: tuple[str, ...] = ()
+    near: tuple[float, float] | None = None
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -39,6 +40,8 @@ class CulturalActivitySummary:
     price_eur: Decimal | None = None
     is_free: bool | None = None
     proximity: int | None = None
+    latitude: float | None = field(default=None, repr=False)
+    longitude: float | None = field(default=None, repr=False)
 
 
 @dataclass(frozen=True, slots=True)
@@ -73,6 +76,8 @@ def _to_cultural_activity(summary: CulturalActivitySummary) -> CulturalActivity:
         max_age_years=summary.max_age_years,
         price_eur=summary.price_eur,
         is_free=summary.is_free,
+        latitude=summary.latitude,
+        longitude=summary.longitude,
     )
 
 
@@ -93,6 +98,8 @@ def _to_activity_summary(
         price_eur=activity.price_eur,
         is_free=activity.is_free,
         proximity=proximity,
+        latitude=activity.latitude,
+        longitude=activity.longitude,
     )
 
 
@@ -114,6 +121,7 @@ def find_cultural_activities(
         prefer_free=filters.prefer_free,
         home_area=filters.home_area,
         nearby_areas=filters.nearby_areas,
+        near=filters.near,
     )
     if reference_date is None:
         reference_date = datetime.now(ZoneInfo("Europe/Madrid")).date()

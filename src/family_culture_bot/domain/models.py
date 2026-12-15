@@ -5,6 +5,7 @@ from math import isfinite
 from urllib.parse import urlsplit
 
 from .errors import ErrorLabel, ErrorReason, domain_error
+from .walking_distance import is_madrid_point
 
 
 def _has_text(value: object) -> bool:
@@ -90,6 +91,7 @@ class SearchFilters:
     interests: tuple[str, ...] = ()
     home_area: str | None = field(default=None, repr=False)
     nearby_areas: tuple[str, ...] = field(default=(), repr=False)
+    near: tuple[float, float] | None = field(default=None, repr=False)
 
     def __post_init__(self) -> None:
         if not _valid_date_range(self.start_date, self.end_date):
@@ -110,6 +112,10 @@ class SearchFilters:
             raise domain_error(ErrorLabel.FILTERS_INTERESTS, ErrorReason.INVALID)
         if (self.home_area is not None and not _has_text(self.home_area)) or (
             not _valid_terms(self.nearby_areas)
+        ):
+            raise domain_error(ErrorLabel.FILTERS_PROXIMITY, ErrorReason.INVALID)
+        if self.near is not None and (
+            len(self.near) != 2 or not is_madrid_point(*self.near)
         ):
             raise domain_error(ErrorLabel.FILTERS_PROXIMITY, ErrorReason.INVALID)
 
@@ -133,6 +139,8 @@ class CulturalActivity:
     registration_deadline: date | None = None
     eligibility_rules: str | None = None
     short_description: str | None = None
+    latitude: float | None = field(default=None, repr=False)
+    longitude: float | None = field(default=None, repr=False)
 
     def __post_init__(self) -> None:
         required_text = (self.title, self.venue, self.area, self.source)
@@ -177,4 +185,8 @@ class CulturalActivity:
             )
         ):
             raise domain_error(ErrorLabel.ACTIVITY_PRICE, ErrorReason.INVALID)
+        if (self.latitude is None) != (self.longitude is None) or not (
+            self.latitude is None or is_madrid_point(self.latitude, self.longitude)
+        ):
+            raise domain_error(ErrorLabel.ACTIVITY_LOCATION, ErrorReason.INVALID)
         _validate_web_url(self.source_url)

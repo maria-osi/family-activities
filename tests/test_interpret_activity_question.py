@@ -652,3 +652,33 @@ def test_an_unknown_place_the_ai_cannot_place_is_still_rejected() -> None:
     )
 
     assert isinstance(result, QuestionClarification)
+
+
+def test_ai_coordinates_inside_madrid_are_kept_as_the_search_point() -> None:
+    result = interpret_activity_question_phrases(
+        "el domingo por Gran Vía",
+        area_phrase="Gran Vía",
+        date_phrase="este domingo",
+        today=date(2026, 12, 15),
+        area_map=AreaMap({"Centro": ("Sol",)}),
+        latitude=40.4203,
+        longitude=-3.7058,
+    )
+
+    assert isinstance(result, ActivityQuestion)
+    assert result.point == (40.4203, -3.7058)
+    assert result.district is None
+
+
+def test_ai_coordinates_outside_madrid_are_ignored() -> None:
+    result = interpret_activity_question_phrases(
+        "el domingo por Gran Vía",
+        area_phrase="Gran Vía",
+        date_phrase="este domingo",
+        today=date(2026, 12, 15),
+        area_map=AreaMap({"Centro": ("Sol",)}),
+        latitude=48.85,
+        longitude=2.35,
+    )
+
+    assert isinstance(result, QuestionClarification)

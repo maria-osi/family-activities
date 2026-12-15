@@ -4,7 +4,7 @@ from collections.abc import Callable
 from datetime import date
 from http import HTTPStatus
 from http.client import HTTPException, HTTPSConnection
-from typing import Protocol
+from typing import Any, Protocol
 
 from family_culture_bot.application.answer_activity_question import (
     ClarificationRequest,
@@ -19,7 +19,9 @@ from family_culture_bot.domain.interpret_activity_question import (
 )
 from family_culture_bot.domain.llm_provider import LlmProvider
 from family_culture_bot.infrastructure.interpreter.http_query_interpreter import (
+    JSON_SCHEMA,
     build_instructions,
+    normalize_fields,
 )
 from family_culture_bot.infrastructure.interpreter.llm_usage_reporter import (
     LlmUsageReporter,
@@ -37,7 +39,6 @@ _TIMEOUT_SECONDS = 10
 _MAX_RESPONSE_BYTES = 64 * 1024
 _MAX_ATTEMPTS = 2
 _MAX_QUESTION_CHARS = 300
-_MAX_FIELD_CHARS = 100
 # gpt-oss razona antes de responder y esos tokens cuentan en el tope: con 200 el
 # JSON podría cortarse. 512 sigue siendo unas 17 veces la respuesta esperada.
 _MAX_COMPLETION_TOKENS = 512
@@ -45,22 +46,13 @@ _MAX_COMPLETION_TOKENS = 512
 # responde 400 json_validate_failed. Otros modelos no aceptan el parámetro.
 _REASONING_MODEL_PREFIX = "openai/gpt-oss"
 _REASONING_EFFORT = "low"
-_FIELDS = frozenset({"area", "date_phrase"})
 
 _RESPONSE_FORMAT: dict[str, object] = {
     "type": "json_schema",
     "json_schema": {
         "name": "activity_question_phrases",
         "strict": True,
-        "schema": {
-            "type": "object",
-            "properties": {
-                "area": {"type": ["string", "null"]},
-                "date_phrase": {"type": ["string", "null"]},
-            },
-            "required": ["area", "date_phrase"],
-            "additionalProperties": False,
-        },
+        "schema": JSON_SCHEMA,
     },
 }
 
@@ -163,13 +155,15 @@ class GroqQueryInterpreter:
             text,
             area_phrase=fields["area"],
             date_phrase=fields["date_phrase"],
+            latitude=fields["latitude"],
+            longitude=fields["longitude"],
             today=today,
             area_map=self._area_map,
             home_area=home_area,
         )
         return map_activity_question_result(result)
 
-    def _request_fields(self, body: bytes) -> dict[str, str | None]:
+    def _request_fields(self, body: bytes) -> dict[str, Any]:
         retryable: _RetryableError | None = None
         for _ in range(_MAX_ATTEMPTS):
             try:
@@ -190,7 +184,7 @@ class GroqQueryInterpreter:
             status=retryable.status,
         ) from None
 
-    def _post(self, body: bytes) -> dict[str, str | None]:
+    def _post(self, body: bytes) -> dict[str, Any]:
         started = self._usage_reporter.start()
         received: list[bytes] = []
         try:
@@ -211,7 +205,7 @@ class GroqQueryInterpreter:
             self._model, started, received[0] if received else None, failure
         )
 
-    def _exchange(self, body: bytes, received: list[bytes]) -> dict[str, str | None]:
+    def _exchange(self, body: bytes, received: list[bytes]) -> dict[str, Any]:
         headers = {
             "Authorization": f"Bearer {self._api_key}",
             "Content-Type": "application/json",
@@ -262,17 +256,9 @@ def _parse_retry_after(value: str | None) -> int | None:
     return int(text)
 
 
-def _parse_fields(raw: bytes) -> dict[str, str | None]:
+def _parse_fields(raw: bytes) -> dict[str, Any]:
     try:
         content = json.loads(raw)["choices"][0]["message"]["content"]
-        fields = json.loads(content)
     except (TypeError, KeyError, IndexError, UnicodeDecodeError, json.JSONDecodeError):
         raise ValueError("Respuesta con forma inválida.") from None
-    if not isinstance(fields, dict) or set(fields) != _FIELDS:
-        raise ValueError("Respuesta con forma inválida.")
-    for value in fields.values():
-        if value is None:
-            continue
-        if not isinstance(value, str) or len(value) > _MAX_FIELD_CHARS:
-            raise ValueError("Respuesta con forma inválida.")
-    return {"area": fields["area"], "date_phrase": fields["date_phrase"]}
+    return normalize_fields(content)
