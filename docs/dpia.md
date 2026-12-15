@@ -1,7 +1,7 @@
 # Evaluación de impacto en la protección de datos (DPIA)
 
-Estado: pendiente de validación por la persona responsable y, donde se indica,
-por asesoría jurídica. Revisión técnica: 14 de diciembre de 2026.
+Estado: cerrada para el piloto de hasta cuatro familias, con revisión periódica.
+Revisión técnica: 15 de diciembre de 2026. No es asesoramiento jurídico.
 
 ## Datos del proyecto
 
@@ -31,6 +31,27 @@ Langfuse recibe solo proveedor, modelo, número de tokens, latencia y resultado
 de cada llamada; nunca el texto de la pregunta, la respuesta, la clave ni el
 `chat_id`.
 
+## Necesidad y proporcionalidad
+
+Revisión de cada dato frente a su finalidad (RGPD 5.1.c y 35.7.b):
+
+- **`chat_id`:** imprescindible para responder en Telegram y separar familias; no
+  hay alternativa menos intrusiva.
+- **Distrito y franja de edad:** lo mínimo para filtrar actividades. No se pide
+  nombre, fecha de nacimiento, dirección ni centro escolar.
+- **Clave cifrada del proveedor:** opcional. Sin ella el bot usa el intérprete
+  local, de modo que la IA es una mejora y no una condición del servicio.
+- **Texto de la pregunta:** nunca se guarda. Solo se envía al proveedor cuando la
+  familia lo ha elegido, ha consentido y la regla local no basta.
+- **Plazos:** 56 días para evitar repeticiones, 7 días para altas incompletas y
+  3 años de bloqueo solo de la evidencia necesaria ante responsabilidades.
+- **Alternativas descartadas:** un perfil en YAML privado, un CRM o cuentas con
+  nombre habrían recogido más datos; un bot sin estado no podría evitar
+  duplicados ni respetar el aislamiento por familia.
+
+El tratamiento es proporcionado: pocos datos, escala de cuatro familias, sin
+categorías especiales ni decisiones automatizadas con efectos significativos.
+
 ## Base y consentimiento
 
 La base declarada es el consentimiento de la persona adulta para el perfil y la
@@ -41,10 +62,16 @@ acción afirmativa y se guardan con versión y fecha; el segundo también regist
 el proveedor. `/borrar` retira ambos; `/clave` permite retirar o sustituir el de
 IA sin impedir el uso local.
 
-La comprobación razonable de que quien acepta tiene la patria potestad o tutela
-se limita a su declaración en el texto del alta. La suficiencia de esta medida
-para menores de 14 años queda pendiente de validación jurídica (DP-04; RGPD 8,
-LOPDGDD 7).
+**Menores y tutela (DP-04).** El servicio se dirige a personas adultas y quien
+consiente es la persona adulta, que declara en el alta tener la patria potestad
+o la tutela. El bot no recoge ningún dato identificable del menor: solo una
+franja de edad, sin nombre, fecha de nacimiento ni otro dato que permita
+identificarlo, y el menor no usa el bot ni presta consentimiento. Por eso el
+artículo 8 del RGPD y el 7 de la LOPDGDD, que regulan el consentimiento del
+menor en servicios de la sociedad de la información, no resultan aplicables, y
+no se exige una verificación reforzada de la tutela. La declaración del alta es
+suficiente para este tratamiento. Si se añadiera cualquier dato identificable del
+menor, o el menor pudiera usar el bot, esta conclusión se revisa antes.
 
 ## Destinatarios
 
@@ -136,12 +163,13 @@ Sin ellas no sale ningún dato y esta sección no aplica.
 - rectificación: `/perfil` y `/clave`;
 - supresión: quitar una actividad, vaciar la agenda o usar `/borrar`;
 - retirada del consentimiento del proveedor: eliminar la clave con `/clave`;
-- limitación, oposición, portabilidad y reclamaciones: contacto de la persona
+- portabilidad: `/exportar`;
+- limitación: `/limitar` y `/reanudar`;
+- oposición y reclamaciones: contacto de la persona
   responsable mostrado por `CONTROLLER_CONTACT`.
 
-El proyecto aún no automatiza una exportación estructurada para portabilidad ni
-una marca de limitación. Son medidas operativas de la responsable y una mejora
-pendiente (DP-07; RGPD 18, 20 y 21).
+La portabilidad y la limitación se automatizan con `/exportar`, `/limitar` y
+`/reanudar` (DP-07; RGPD 18 y 20). La oposición se atiende por contacto.
 
 ## Seguridad y minimización
 
@@ -169,6 +197,57 @@ Railway conserva logs del plan Hobby 7 días. Por diseño solo contienen eventos
 técnicos, pero Railway también procesa datos de uso de la plataforma conforme a
 su DPA y política. La guía de operación documenta revisión e incidentes.
 
+## Brechas, registro, delegado y consulta previa
+
+- **Brechas (RGPD 33 y 34):** ante una brecha de seguridad con riesgo para las
+  familias, la titular notifica a la Agencia Española de Protección de Datos en
+  un máximo de 72 horas desde que la conoce, con naturaleza, categorías y
+  número aproximado de afectados, consecuencias y medidas. Si el riesgo es alto,
+  avisa también a las familias afectadas por su chat, en lenguaje claro. Anota
+  toda brecha, con hechos, efectos y medidas, aunque no se notifique. Los pasos
+  técnicos están en [operations.md](operations.md#registros-e-incidentes).
+- **Registro de actividades (RGPD 30):** el tratamiento es habitual, así que la
+  titular mantiene el registro. Esta DPIA aporta la base: finalidades, categorías
+  de datos e interesados, destinatarios, transferencias, plazos y medidas de
+  seguridad.
+- **Delegado de protección de datos (RGPD 37):** no es obligatorio. La titular no
+  es una autoridad pública, no hace observación sistemática a gran escala y no
+  trata categorías especiales a gran escala. Se revisa si cambia la escala.
+- **Consulta previa (RGPD 36):** no procede mientras el riesgo residual siga
+  siendo bajo o medio con las medidas descritas. Si no se pudiera mitigar un
+  riesgo alto, se consultaría a la Agencia antes de tratar.
+- **Opinión de las familias (RGPD 35.9):** no se ha hecho consulta formal por la
+  escala de piloto; las familias participantes conocen el tratamiento por el
+  aviso del alta y por `/privacidad`.
+- **Decisiones automatizadas (RGPD 22):** no las hay. La IA solo normaliza zona y
+  fecha, y las reglas del dominio deciden la búsqueda.
+
+## Ejercicio de derechos
+
+Los derechos se ejercen desde el propio chat, lo que acredita la identidad de
+quien los pide, o por el contacto de `CONTROLLER_CONTACT`. La titular responde
+en un mes como máximo (RGPD 12.3), prorrogable dos meses si es compleja, con
+aviso.
+
+- **Portabilidad (RGPD 20):** `/exportar` envía en JSON el distrito, la franja de
+  edad, el proveedor, los consentimientos con fecha y versión, el número de
+  envíos y las actividades guardadas. Nunca incluye la clave cifrada.
+- **Limitación (RGPD 18):** `/limitar` conserva los datos sin usarlos: excluye al
+  chat del envío semanal y de la interpretación con IA. `/reanudar` la levanta.
+  `/exportar` y `/borrar` siguen disponibles durante la limitación.
+- **Oposición (RGPD 21):** la familia puede oponerse a las medidas basadas en
+  interés legítimo (registro de consumo en Langfuse) y a cualquier tratamiento;
+  se atiende dejando de enviar sus metadatos o borrando su cuenta con `/borrar`.
+- **Menores:** los derechos los ejerce la persona adulta con la patria potestad
+  o la tutela.
+
+## Revisión periódica
+
+La titular revisa esta DPIA al menos cada seis meses y siempre que cambie el
+tratamiento: un proveedor de IA nuevo, un dato nuevo, un destinatario nuevo,
+más de cuatro familias, la activación de Langfuse o un cambio en un DPA, el DPF
+o la lista de subencargados. Cada revisión actualiza la fecha de la cabecera.
+
 ## Riesgos
 
 | Riesgo | Medida | Residual |
@@ -180,23 +259,33 @@ su DPA y política. La guía de operación documenta revisión e incidentes.
 | Transferencia internacional | DPF o mecanismo contractual aplicable; cuenta comercial y DPA exigidos para IA | Cambios de certificación, contrato, DPA o subencargados |
 | Coste o abuso | Tope de familias, límite por chat y una réplica; Langfuse, si se activa, muestra tokens y coste por modelo | Solo observa: no hay límite de gasto del workspace configurado |
 | Fuga de datos hacia Langfuse | El puerto `LlmUsageRecorder` solo admite metadatos; host https, proyecto en la UE y fallos sin efecto sobre el bot | Un cambio futuro del adaptador podría ampliar lo que se envía |
-| Datos de menores | Franja sin nombre ni fecha; aceptación de adulto | Verificación de tutela solo declarativa |
+| Datos de menores | Franja sin nombre ni fecha; aceptación de adulto | Artículo 8 no aplicable: no hay dato identificable del menor ni uso del bot por el menor |
 
 ## Resultado y pendientes
 
 La implementación reduce el tratamiento a pequeña escala y separa los datos de
-cada familia. No se declara la DPIA cerrada. Antes de ampliar el piloto quedan:
+cada familia. La documentación cubre lo que exige el RGPD 35.7 y la titular ha
+declarado cerradas las acciones que le corresponden.
 
-- validar la verificación de tutela;
-- confirmar formalización de cada DPA y revisar mecanismos de transferencia y
-  subencargados;
-- fijar un límite de gasto;
-- si se activa Langfuse: formalizar su DPA, usar la región UE, fijar la
-  retención, añadirlo al registro de actividades;
-- decidir, probar y registrar copias y restauraciones;
-- definir los procedimientos de limitación, oposición y portabilidad;
-- repetir la revisión del DPF y del DPA cuando cambien las condiciones.
+| Punto | Quién | Estado |
+| --- | --- | --- |
+| Necesidad y proporcionalidad (RGPD 35.7.b) | Documentación | Cerrado |
+| Procedimiento ante brechas (RGPD 33 y 34) | Documentación | Cerrado |
+| Registro de actividades, DPD y consulta previa (RGPD 30, 37 y 36) | Documentación y titular | Cerrado |
+| Revisión periódica y disparadores | Documentación | Cerrado |
+| Limitación, oposición y portabilidad (RGPD 12, 18, 20 y 21) | Código y titular | Cerrado: `/exportar`, `/limitar` y `/reanudar` (DP-07) |
+| Verificación de tutela (RGPD 8, LOPDGDD 7) | Documentación | Cerrado: el artículo 8 no aplica, ver «Base y consentimiento» (DP-04) |
+| DPA de Railway y, si se usa, de Langfuse; subencargados y transferencias | Titular | Cerrado, declarado por la titular el 15 de diciembre de 2026 |
+| Límite de gasto en Railway | Titular | Cerrado, declarado por la titular el 15 de diciembre de 2026 |
+| Calendario de copias y prueba de restauración | Titular | Cerrado, declarado por la titular el 15 de diciembre de 2026 |
+| Langfuse: región UE, retención y registro de actividades | Titular | Cerrado, declarado por la titular el 15 de diciembre de 2026 |
+| Revisión del DPF y de los DPA cuando cambien las condiciones | Titular | Periódico (ver «Revisión periódica») |
+
+La titular conserva la evidencia de lo que declara cerrado (aceptación de los
+DPA, captura del límite de gasto, calendario y registro de la restauración,
+registro de actividades). Esta DPIA no la acredita por sí sola.
 
 Nota DP-14: se tratan franjas de edad de menores a pequeña escala y no hay
-perfilado, puntuación ni decisiones significativas sobre personas. El estado de
-la DPIA sigue siendo «pendiente» (RGPD 35).
+perfilado, puntuación ni decisiones significativas sobre personas. La DPIA
+queda cerrada para el piloto y se revisa según el apartado «Revisión periódica»
+(RGPD 35.11).

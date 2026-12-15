@@ -53,6 +53,8 @@ el alta, los comandos y la agenda no consumen ese cupo.
   configuración activa. Al confirmar el cambio, la clave anterior se destruye;
   solo quedan bloqueados su huella irreversible, el proveedor y la evidencia
   del consentimiento durante tres años.
+- `/exportar`: envía en JSON los datos del chat, sin la clave cifrada.
+- `/limitar`: excluye el chat del envío semanal y de la IA, conservando los datos; `/reanudar` lo levanta.
 - `/borrar`: retira consentimientos, bloquea perfil, clave y envíos, elimina la
   cuenta activa y recomienda revocar la clave en el proveedor elegido.
 

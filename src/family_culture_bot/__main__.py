@@ -29,6 +29,7 @@ from family_culture_bot.application.choose_llm_provider import choose_llm_provid
 from family_culture_bot.application.combine_activity_sources import (
     CombinedActivitySource,
 )
+from family_culture_bot.application.export_family_data import export_family_data
 from family_culture_bot.application.find_chat_step import find_chat_step
 from family_culture_bot.application.find_family_data import find_family_data
 from family_culture_bot.application.find_last_update_id import find_last_update_id
@@ -44,6 +45,10 @@ from family_culture_bot.application.request_llm_key_change import (
 from family_culture_bot.application.reselect_llm_provider import reselect_llm_provider
 from family_culture_bot.application.restart_family_profile import (
     restart_family_profile,
+)
+from family_culture_bot.application.restrict_family_processing import (
+    restrict_family_processing,
+    resume_family_processing,
 )
 from family_culture_bot.application.save_last_update_id import save_last_update_id
 from family_culture_bot.application.save_llm_key import save_llm_key
@@ -324,6 +329,15 @@ def main(environ: Mapping[str, str] | None = None) -> int:
         ),
         erase_data=lambda chat_id: block_family_data(
             chat_id, accounts=accounts, sender=sender, today=now().date()
+        ),
+        export_data=lambda chat_id: export_family_data(
+            chat_id, accounts=accounts, plans=plans, log=log, sender=sender
+        ),
+        restrict_processing=lambda chat_id: restrict_family_processing(
+            chat_id, accounts=accounts, sender=sender
+        ),
+        resume_processing=lambda chat_id: resume_family_processing(
+            chat_id, accounts=accounts, sender=sender
         ),
         show_privacy=lambda chat_id: find_family_data(
             chat_id, accounts=accounts, log=log, notice=notice, sender=sender

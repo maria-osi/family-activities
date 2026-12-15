@@ -12,6 +12,7 @@ from family_culture_bot.application.answer_activity_question import (
 )
 from family_culture_bot.application.compose_registration_messages import (
     compose_key_problem_notice,
+    compose_processing_is_restricted,
 )
 from family_culture_bot.application.family_accounts import FamilyAccounts
 from family_culture_bot.application.find_cultural_activities import ActivitySource
@@ -66,6 +67,9 @@ def answer_family_question(
     """Responde con el perfil y usa IA solo con proveedor y clave coherentes."""
     account = accounts.find_family_account(chat_id)
     if account is None:
+        return None
+    if accounts.find_processing_restricted(chat_id):
+        sender.send_message(chat_id, compose_processing_is_restricted())
         return None
     fallback: _KeyWatchingInterpreter | None = None
     sealed_key = accounts.find_sealed_llm_key(chat_id)

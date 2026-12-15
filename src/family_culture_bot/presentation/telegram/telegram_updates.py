@@ -202,6 +202,9 @@ class ChatActions:
     add_to_plan: Callable[[int, str], object] = lambda _chat_id, _reference: None
     remove_from_plan: Callable[[int, str], object] = lambda _chat_id, _reference: None
     clear_plan: Callable[[int], object] = lambda _chat_id: None
+    export_data: Callable[[int], object] = lambda _chat_id: None
+    restrict_processing: Callable[[int], object] = lambda _chat_id: None
+    resume_processing: Callable[[int], object] = lambda _chat_id: None
 
 
 def run_telegram_updates(
@@ -298,6 +301,12 @@ def _dispatch_message(
         actions.erase_data(chat_id)
     elif command == "/privacidad":
         actions.show_privacy(chat_id)
+    elif command == "/exportar":
+        actions.export_data(chat_id)
+    elif command == "/limitar":
+        actions.restrict_processing(chat_id)
+    elif command == "/reanudar":
+        actions.resume_processing(chat_id)
     elif command == "/configuracion":
         actions.show_configuration(chat_id)
     elif command == "/agenda":

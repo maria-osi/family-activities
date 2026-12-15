@@ -293,3 +293,27 @@ def compose_family_data(
 
 def compose_full_privacy_notice(notice: PrivacyNotice) -> RichMessage:
     return _text(notice.full)
+
+
+def compose_processing_restricted() -> RichMessage:
+    return _text(
+        "He limitado el tratamiento de tus datos: no te enviaré el resumen "
+        "semanal, no responderé preguntas ni cambiaré tu agenda. Conservo tus "
+        "datos sin usarlos. Escribe /reanudar para levantar la limitación; "
+        "/exportar y /borrar siguen disponibles."
+    )
+
+
+def compose_processing_resumed() -> RichMessage:
+    return _text("He levantado la limitación: vuelvo a enviarte el resumen semanal.")
+
+
+def compose_processing_is_restricted() -> RichMessage:
+    return _text(
+        "El tratamiento de tus datos está limitado. Escribe /reanudar para "
+        "volver a usar el bot."
+    )
+
+
+def compose_data_export(text: str) -> RichMessage:
+    return _text(text)

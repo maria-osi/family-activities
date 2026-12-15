@@ -33,4 +33,4 @@ Queda fuera:
 - **Rol en el tratamiento:** responsable.
 - **Interesados:** personas adultas usuarias y sus hijos, incluidos menores de 14 años.
 - **Categorías especiales:** no; el sistema no solicita ni almacena datos de salud, origen étnico, opiniones políticas, religión, afiliación sindical, datos genéticos o biométricos, vida u orientación sexual.
-- **Estado de la DPIA:** pendiente.
+- **Estado de la DPIA:** cerrada para el piloto de hasta cuatro familias, con revisión periódica.
