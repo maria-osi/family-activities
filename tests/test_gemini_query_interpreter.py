@@ -45,7 +45,7 @@ def test_gemini_request_and_response_are_normalized() -> None:
     assert headers == {"x-goog-api-key": API_KEY, "Content-Type": "application/json"}
     assert API_KEY not in path and API_KEY.encode() not in body
     config = network.body["generationConfig"]
-    assert config["maxOutputTokens"] == 200
+    assert config["maxOutputTokens"] == 512
     assert config["responseMimeType"] == "application/json"
     assert config["responseSchema"]["additionalProperties"] is False
 

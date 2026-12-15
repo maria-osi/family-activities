@@ -45,7 +45,7 @@ def test_claude_request_and_response_are_normalized() -> None:
     }
     assert API_KEY.encode() not in body
     assert network.body["model"] == MODEL
-    assert network.body["max_tokens"] == 200
+    assert network.body["max_tokens"] == 512
 
 
 @pytest.mark.parametrize(
