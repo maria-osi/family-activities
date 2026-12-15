@@ -2,7 +2,7 @@
 # /privacidad y antes de pedir la clave del proveedor. `version` se guarda con cada
 # consentimiento: súbela cuando cambie el sentido de un texto.
 # `{controller_contact}` se sustituye por la variable CONTROLLER_CONTACT.
-version: "2026-12-15-planned-activities"
+version: "2026-12-15-langfuse"
 
 basic: |-
   Antes de empezar, esto es lo básico sobre tus datos.
@@ -30,6 +30,7 @@ full: |-
   • Consentimientos con su fecha y versión: demostrar que los diste. Hasta /borrar.
   • Viernes enviados y huellas de las fichas: no repetirte actividades. 56 días.
   • Actividades de tu agenda personal: recordar tus planes. Hasta que las quites, vacíes la agenda o uses /borrar.
+  • Datos técnicos de consumo de IA, sin identificarte: proveedor, modelo, número de tokens, duración y resultado de cada llamada. Sirven para controlar el gasto y el funcionamiento. Se conservan según la retención del proyecto de Langfuse y no se vinculan a tu chat.
   • Datos bloqueados: lo que corriges o suprimes se reserva, sin uso, a disposición de jueces, tribunales, Ministerio Fiscal y autoridades de protección de datos durante 3 años desde el bloqueo; después se destruye.
   No guardo el texto de tus preguntas, ni nombres, ni apellidos, ni fechas de nacimiento.
 
@@ -39,6 +40,7 @@ full: |-
   • Railway aloja el servicio y el volumen de datos, en la región de la UE, como encargado del tratamiento. Es una empresa de EE. UU.; figura activa en el Marco de Privacidad de Datos UE-EE. UU. y su anexo de tratamiento incorpora cláusulas contractuales tipo como alternativa. En el plan actual conserva los registros técnicos durante 7 días.
   • Telegram entrega los mensajes como responsable independiente de su servicio de mensajería.
   • Groq, OpenAI, Anthropic o Google recibe el texto de tu pregunta solo si eliges ese proveedor y das una clave de una cuenta comercial con un acuerdo de tratamiento de datos vigente. La transferencia internacional se rige por el mecanismo aplicable a tu contrato con ese proveedor.
+  • Langfuse (Langfuse GmbH, región de la UE) recibe, como encargado del tratamiento y solo si la persona titular lo ha activado, los datos técnicos de consumo de IA indicados arriba. Nunca recibe el texto de tu pregunta, su respuesta, tu clave ni el identificador de tu chat. Su base es el interés legítimo de la persona titular en controlar el gasto y el funcionamiento; puedes oponerte escribiendo al contacto.
 
   Derechos: acceso con /privacidad, rectificación con /perfil y /clave, supresión con /borrar. Para limitación, oposición, portabilidad o una reclamación, escribe a {controller_contact}. También puedes reclamar ante la Agencia Española de Protección de Datos.
 
