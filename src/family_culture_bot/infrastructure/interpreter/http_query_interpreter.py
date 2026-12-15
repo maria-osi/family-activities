@@ -51,6 +51,10 @@ _POINT_RULES = (
     "aproximadas en grados decimales. Para un barrio o distrito, para «mi zona» "
     "o si no estás seguro de dónde está, null en ambas. "
 )
+_AGE_RULES = (
+    "age: la edad en años del niño si la pregunta la dice (número entero de 0 a "
+    "17), o null. No la deduzcas si no la dice. "
+)
 _DATE_RULES = (
     "date_phrase: reescribe la fecha siempre en español con una de estas formas: «hoy», «mañana», "
     "«pasado mañana», «esta tarde», «mañana por la tarde», «este sábado» (o "
@@ -71,9 +75,10 @@ def build_instructions(district_names: tuple[str, ...]) -> str:
     return (
         "Extrae de una pregunta sobre actividades infantiles, que puede estar "
         "escrita en cualquier idioma, la zona y la fecha que menciona. Devuelve "
-        "solo JSON con las claves area, latitude, longitude y date_phrase. "
+        "solo JSON con las claves area, latitude, longitude, age y date_phrase. "
         + _PLACE_RULES.format(districts=", ".join(district_names))
         + _POINT_RULES
+        + _AGE_RULES
         + _DATE_RULES
     )
 
@@ -84,9 +89,10 @@ JSON_SCHEMA: dict[str, object] = {
         "area": {"type": ["string", "null"]},
         "latitude": {"type": ["number", "null"]},
         "longitude": {"type": ["number", "null"]},
+        "age": {"type": ["integer", "null"]},
         "date_phrase": {"type": ["string", "null"]},
     },
-    "required": ["area", "latitude", "longitude", "date_phrase"],
+    "required": ["area", "latitude", "longitude", "age", "date_phrase"],
     "additionalProperties": False,
 }
 
@@ -181,6 +187,7 @@ class HttpQueryInterpreter:
             date_phrase=fields["date_phrase"],
             latitude=fields["latitude"],
             longitude=fields["longitude"],
+            age_years=fields["age"],
             today=today,
             area_map=self._area_map,
             home_area=home_area,
@@ -286,6 +293,7 @@ def parse_retry_after(value: str | None) -> int | None:
 
 _TEXT_FIELDS = ("area", "date_phrase")
 _NUMBER_FIELDS = ("latitude", "longitude")
+_AGE_FIELD = "age"
 
 
 def normalize_fields(content: object) -> dict[str, Any]:
@@ -297,7 +305,7 @@ def normalize_fields(content: object) -> dict[str, Any]:
     if (
         not isinstance(content, dict)
         or not set(_TEXT_FIELDS) <= set(content)
-        or not set(content) <= {*_TEXT_FIELDS, *_NUMBER_FIELDS}
+        or not set(content) <= {*_TEXT_FIELDS, *_NUMBER_FIELDS, _AGE_FIELD}
     ):
         raise ValueError("Respuesta con forma inválida.")
     for name in _TEXT_FIELDS:
@@ -312,4 +320,8 @@ def normalize_fields(content: object) -> dict[str, Any]:
             type(value) not in (int, float) or not isfinite(value)
         ):
             raise ValueError("Respuesta con forma inválida.")
-    return {name: content.get(name) for name in (*_TEXT_FIELDS, *_NUMBER_FIELDS)}
+    age = content.get(_AGE_FIELD)
+    if age is not None and type(age) is not int:
+        raise ValueError("Respuesta con forma inválida.")
+    fields = {name: content.get(name) for name in (*_TEXT_FIELDS, *_NUMBER_FIELDS)}
+    return {**fields, _AGE_FIELD: age}

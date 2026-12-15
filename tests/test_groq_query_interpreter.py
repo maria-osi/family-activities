@@ -220,7 +220,7 @@ def test_request_schema_is_strict_and_closed() -> None:
     schema = spec["schema"]
     assert schema["type"] == "object"
     assert schema["additionalProperties"] is False
-    names = {"area", "date_phrase", "latitude", "longitude"}
+    names = {"area", "date_phrase", "latitude", "longitude", "age"}
     assert set(schema["required"]) == names
     assert set(schema["properties"]) == names
     for name in ("area", "date_phrase"):

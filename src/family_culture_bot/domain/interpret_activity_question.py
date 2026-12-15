@@ -7,6 +7,7 @@ from .activity_question import (
     QuestionClarification,
     normalize_question_text,
 )
+from .question_age import find_question_age, is_child_age
 from .question_period import (
     ARTICLES,
     find_date_expression_length,
@@ -67,7 +68,12 @@ def interpret_activity_question(
     period = find_question_period(tokens, today)
     if isinstance(period, QuestionClarification):
         return period
-    return ActivityQuestion(start_date=period[0], end_date=period[1], district=area)
+    return ActivityQuestion(
+        start_date=period[0],
+        end_date=period[1],
+        district=area,
+        age_years=find_question_age(tokens),
+    )
 
 
 def interpret_activity_question_phrases(
@@ -80,6 +86,7 @@ def interpret_activity_question_phrases(
     home_area: str | None = None,
     latitude: float | None = None,
     longitude: float | None = None,
+    age_years: int | None = None,
 ) -> ActivityQuestion | QuestionClarification:
     point = (
         (float(latitude), float(longitude))
@@ -99,7 +106,11 @@ def interpret_activity_question_phrases(
     if isinstance(period, QuestionClarification):
         return period
     return ActivityQuestion(
-        start_date=period[0], end_date=period[1], district=area, point=point
+        start_date=period[0],
+        end_date=period[1],
+        district=area,
+        point=point,
+        age_years=age_years if is_child_age(age_years) else None,
     )
 
 

@@ -39,6 +39,12 @@ coordenadas se descarta en esa búsqueda. Con una zona o un sitio en la pregunta
 no salen las etiquetas «En tu zona», «Zonas cercanas» y «Más lejos», que miden
 la cercanía a la casa de la familia.
 
+Si la pregunta dice la edad («para niños de 10 años», «de diez años»), el
+intérprete local la lee, entre 0 y 17, y esa edad sustituye a las franjas del
+perfil solo en esa pregunta. Si la pregunta menciona años pero el local no sabe
+leerlos, y la familia tiene IA activa, se consulta a la IA; si falla, se conserva
+la respuesta local con las franjas del perfil.
+
 Si la configuración está incompleta, la clave no puede descifrarse o el proveedor
 rechaza o no puede procesar la petición, se usa el intérprete local y el bot
 recomienda revisar `/clave` cuando corresponde. El bot no guarda el texto de las
