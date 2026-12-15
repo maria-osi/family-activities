@@ -70,7 +70,7 @@ Tras integrar en `main`:
 1. comprueba que GitHub Actions queda verde;
 2. abre el deployment y verifica Dockerfile, una réplica y región europea;
 3. revisa que el volumen sigue montado y que el proceso está activo;
-4. envía `/privacidad` y una pregunta desde una familia ya registrada;
+4. envía `/configuracion` y una pregunta desde una familia ya registrada;
 5. reinicia o redespliega y repite la consulta para confirmar persistencia;
 6. comprueba que no hay otro proceso o webhook usando el mismo token.
 
@@ -83,7 +83,7 @@ solo el calendario que la titular haya decidido y registra la fecha de cada
 restauración.
 
 Al restaurar una copia, los datos bloqueados deben seguir fuera de uso. Ejecuta
-el bot para aplicar migraciones y purgas, consulta `/privacidad` desde los chats
+el bot para aplicar migraciones y purgas, consulta `/exportar` desde los chats
 de prueba y vuelve a aplicar cualquier solicitud de supresión posterior a la
 fecha de la copia antes de reabrir el servicio. Si no puede garantizarse, no se
 restaura esa copia.

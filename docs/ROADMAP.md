@@ -10,7 +10,7 @@
   Gemini opcionales;
 - alta multiusuario con consentimientos separados;
 - perfiles, claves cifradas e historial aislados por familia;
-- `/privacidad`, `/perfil`, `/clave` y `/borrar`;
+- `/perfil`, `/clave` y `/borrar`;
 - envío semanal por familia en `Europe/Madrid`;
 - SQLite con migraciones, retención y datos bloqueados;
 - contenedor, GitHub Actions y despliegue en Railway con volumen europeo.

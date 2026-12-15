@@ -190,7 +190,6 @@ class ChatActions:
     remove_key: Callable[[int], object]
     restart_profile: Callable[[int], object]
     erase_data: Callable[[int], object]
-    show_privacy: Callable[[int], object]
     repeat_step: Callable[[int], object]
     answer_question: Callable[[int, str], object]
     send_guide: Callable[[int, ChatGuide], object]
@@ -299,8 +298,6 @@ def _dispatch_message(
     command = None if text is None else _command(text)
     if command == "/borrar":
         actions.erase_data(chat_id)
-    elif command == "/privacidad":
-        actions.show_privacy(chat_id)
     elif command == "/exportar":
         actions.export_data(chat_id)
     elif command == "/limitar":

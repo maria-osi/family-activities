@@ -1,6 +1,3 @@
-from datetime import datetime
-
-from family_culture_bot.application.family_accounts import FamilyConsents
 from family_culture_bot.application.privacy_notice import PrivacyNotice
 from family_culture_bot.application.registration_buttons import (
     AREA_KEY_PREFIX,
@@ -249,56 +246,10 @@ def compose_key_problem_notice(provider: LlmProvider | None = None) -> RichMessa
     )
 
 
-def _format_consent(version: str | None, given_at: datetime | None) -> str:
-    if version is None or given_at is None:
-        return "no dado"
-    return f"{given_at.date().isoformat()}, versión {version}"
-
-
 def _format_age_bands(child_ages: tuple[AgeBand, ...]) -> str:
     return ", ".join(
         str(low) if low == high else f"{low}-{high}" for low, high in child_ages
     )
-
-
-def compose_family_data(
-    notice: PrivacyNotice,
-    *,
-    state: str,
-    home_area: str | None,
-    child_ages: tuple[tuple[int, int], ...],
-    has_llm_key: bool,
-    registered_on: str,
-    consents: FamilyConsents,
-    delivery_count: int,
-    llm_provider: LlmProvider | None = None,
-) -> RichMessage:
-    ages = _format_age_bands(child_ages)
-    lines = (
-        "🗂️ Datos que guardo de este chat:",
-        f"• Zona: {home_area or 'sin indicar'}",
-        f"• Franja de edad: {ages or 'sin indicar'}",
-        f"• Proveedor de IA: {llm_provider.public_name if llm_provider else 'ninguno'}",
-        f"• Clave del proveedor: {'hay clave' if has_llm_key else 'no hay clave'}",
-        f"• Estado: {state}",
-        f"• Fecha de alta: {registered_on}",
-        "• Consentimiento de datos: "
-        + _format_consent(consents.data_version, consents.data_given_at),
-        "• Consentimiento del proveedor: "
-        + _format_consent(consents.llm_version, consents.llm_given_at),
-        f"• Viernes con envío registrado: {delivery_count}",
-    )
-    return RichMessage(
-        (
-            TextSpan(notice.full),
-            TextSpan("\n\n"),
-            TextSpan("\n".join(lines)),
-        )
-    )
-
-
-def compose_full_privacy_notice(notice: PrivacyNotice) -> RichMessage:
-    return _text(notice.full)
 
 
 def compose_processing_restricted() -> RichMessage:

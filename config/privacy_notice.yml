@@ -1,6 +1,5 @@
-# Información de protección de datos que el bot muestra en el alta, en
-# /privacidad y antes de pedir la clave del proveedor. `version` se guarda con cada
-# consentimiento: súbela cuando cambie el sentido de un texto.
+# Información de protección de datos que el bot muestra en el alta y antes de pedir la
+# clave del proveedor. `version` se guarda con cada consentimiento: súbela cuando cambie el sentido de un texto.
 # `{controller_contact}` se sustituye por la variable CONTROLLER_CONTACT.
 version: "2026-12-15-llm-usage"
 
@@ -11,38 +10,11 @@ basic: |-
   Finalidad: enviarte cada viernes un resumen de actividades culturales infantiles y responder a tus preguntas en este chat.
   Datos: el identificador de este chat, el distrito donde vivís y la franja de edad del menor. Sin nombres ni fechas de nacimiento.
   Base: tu consentimiento, que das como persona adulta con la patria potestad o la tutela del menor. Puedes retirarlo cuando quieras con /borrar.
-  Derechos: acceso (/privacidad), rectificación (/perfil y /clave), supresión (/borrar), portabilidad (/exportar) y limitación (/limitar y /reanudar). Para otros derechos o reclamaciones, escribe al contacto.
+  Derechos: acceso y portabilidad (/exportar), rectificación (/perfil y /clave), supresión (/borrar), limitación (/limitar y /reanudar). Para otros derechos o reclamaciones, escribe al contacto.
   Los datos se guardan en un volumen de Railway, en la región de la UE. Railway es una empresa de EE. UU.; figura activa en el Marco de Privacidad de Datos UE-EE. UU. y su anexo de tratamiento incorpora cláusulas contractuales tipo como alternativa.
-  /privacidad te da la información completa.
+  La información completa está en la descripción del perfil del bot.
 
   Pulsa el botón para aceptar y continuar.
-
-full: |-
-  Información sobre protección de datos
-
-  Responsable: la persona titular del bot (contacto: {controller_contact}).
-
-  Datos y plazos:
-  • Identificador del chat: entregar respuestas y resúmenes. Hasta /borrar.
-  • Distrito y franja de edad del menor: seleccionar y ordenar actividades. Hasta /borrar o /perfil.
-  • Proveedor de IA y su clave, cifrada y solo si la das: interpretar tus preguntas. Hasta /clave o /borrar. Al cambiar o quitar el proveedor, la clave anterior se destruye y solo se bloquean durante 3 años el proveedor, la evidencia del consentimiento y una huella irreversible de la clave.
-  • Estado y fecha de alta: llevar el alta y aplicar el tope de familias. Hasta /borrar; un alta sin terminar se borra a los 7 días.
-  • Consentimientos con su fecha y versión: demostrar que los diste. Hasta /borrar.
-  • Viernes enviados y huellas de las fichas: no repetirte actividades. 56 días.
-  • Actividades de tu agenda personal: recordar tus planes. Hasta que las quites, vacíes la agenda o uses /borrar.
-  • Datos técnicos de consumo de IA, sin identificarte: totales diarios por proveedor y resultado (llamadas, duración, tokens y coste estimado). Sirven para controlar el gasto y el funcionamiento. Se guardan 90 días en la base del bot, sin vincularse a tu chat. Si la persona titular activa Langfuse, también se envían allí el proveedor, el modelo, los tokens, la duración y el resultado de cada llamada, con la retención de ese proyecto.
-  • Datos bloqueados: lo que corriges o suprimes se reserva, sin uso, a disposición de jueces, tribunales, Ministerio Fiscal y autoridades de protección de datos durante 3 años desde el bloqueo; después se destruye.
-  No guardo el texto de tus preguntas, ni nombres, ni apellidos, ni fechas de nacimiento.
-
-  Base: tu consentimiento como persona adulta con la patria potestad o la tutela del menor. El envío de tus preguntas al proveedor elegido es otra finalidad, con su propio consentimiento.
-
-  Destinatarios:
-  • Railway aloja el servicio y el volumen de datos, en la región de la UE, como encargado del tratamiento. Es una empresa de EE. UU.; figura activa en el Marco de Privacidad de Datos UE-EE. UU. y su anexo de tratamiento incorpora cláusulas contractuales tipo como alternativa. En el plan actual conserva los registros técnicos durante 7 días.
-  • Telegram entrega los mensajes como responsable independiente de su servicio de mensajería.
-  • Groq, OpenAI, Anthropic o Google recibe el texto de tu pregunta solo si eliges ese proveedor y das una clave de una cuenta comercial con un acuerdo de tratamiento de datos vigente. La transferencia internacional se rige por el mecanismo aplicable a tu contrato con ese proveedor.
-  • Langfuse (Langfuse GmbH, región de la UE) recibe, como encargado del tratamiento y solo si la persona titular lo ha activado, los datos técnicos de consumo de IA indicados arriba. Nunca recibe el texto de tu pregunta, su respuesta, tu clave ni el identificador de tu chat. Su base es el interés legítimo de la persona titular en controlar el gasto y el funcionamiento; puedes oponerte escribiendo al contacto.
-
-  Derechos: acceso con /privacidad, rectificación con /perfil y /clave, supresión con /borrar, portabilidad con /exportar (te envío tus datos en JSON, sin la clave) y limitación con /limitar (conservo tus datos sin usarlos hasta /reanudar). Para oposición o una reclamación, escribe a {controller_contact}. También puedes reclamar ante la Agencia Española de Protección de Datos.
 
 groq: |-
   ✨ Activa Groq (opcional)

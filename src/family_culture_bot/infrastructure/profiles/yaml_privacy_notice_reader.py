@@ -8,7 +8,7 @@ from family_culture_bot.application.privacy_notice import PrivacyNotice
 from family_culture_bot.domain.errors import ErrorLabel, ErrorReason, domain_error
 
 _CONTACT_PLACEHOLDER = "{controller_contact}"
-_KEYS = frozenset({"version", "basic", "full", "groq", "openai", "claude", "gemini"})
+_KEYS = frozenset({"version", "basic", "groq", "openai", "claude", "gemini"})
 
 
 class _UniqueKeySafeLoader(yaml.SafeLoader):
@@ -64,7 +64,6 @@ class YamlPrivacyNoticeReader:
         return PrivacyNotice(
             version=notice["version"].strip(),
             basic=fill(notice["basic"]),
-            full=fill(notice["full"]),
             groq=fill(notice["groq"]),
             openai=fill(notice["openai"]),
             claude=fill(notice["claude"]),
