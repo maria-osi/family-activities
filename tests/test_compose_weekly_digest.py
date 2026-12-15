@@ -93,19 +93,23 @@ def test_digest_formats_activity_with_bold_title_symbols_and_link() -> None:
     assert bold == [
         spans[0].text,
         "📅 SÁBADO 12 DE DICIEMBRE",
-        "Taller ficticio",
-        "Otro taller",
+        "1. Taller ficticio",
+        "2. Otro taller",
+    ]
+    assert [button.text for button in digest.message.buttons] == [
+        "➕ Añadir 1",
+        "➕ Añadir 2",
     ]
     first, second = digest.text.split("\n\n")[2:]
     lines = first.split("\n")
-    assert lines[0] == "Taller ficticio"
+    assert lines[0] == "1. Taller ficticio"
     assert lines[1] == "🕐 10:30"
     assert lines[2].startswith("📍") and "Centro cultural de ejemplo" in lines[2]
     assert lines[3].startswith("💶") and "4,50" in lines[3]
     assert lines[4].startswith("👶")
     assert lines[5].startswith("🔗") and "Más información" in lines[5]
     assert len(lines) == 6
-    assert second.split("\n")[0] == "Otro taller"
+    assert second.split("\n")[0] == "2. Otro taller"
 
 
 def _age_line(activity: CulturalActivitySummary) -> str:

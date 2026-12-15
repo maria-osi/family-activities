@@ -17,6 +17,11 @@ from family_culture_bot.application.answer_family_question import (
     answer_family_question,
 )
 from family_culture_bot.application.block_family_data import block_family_data
+from family_culture_bot.application.change_plan import (
+    add_activity_to_plan,
+    clear_plan,
+    remove_activity_from_plan,
+)
 from family_culture_bot.application.check_message_rate import check_message_rate
 from family_culture_bot.application.choose_child_ages import choose_child_ages
 from family_culture_bot.application.choose_home_area import choose_home_area
@@ -55,6 +60,7 @@ from family_culture_bot.application.send_weekly_to_families import (
 from family_culture_bot.application.show_family_configuration import (
     show_family_configuration,
 )
+from family_culture_bot.application.show_plan import show_plan
 from family_culture_bot.application.skip_llm_key import skip_llm_key
 from family_culture_bot.application.start_family_registration import (
     start_family_registration,
@@ -99,6 +105,9 @@ from family_culture_bot.infrastructure.sqlite.database import (
 from family_culture_bot.infrastructure.sqlite.delivery_log import SqliteDeliveryLog
 from family_culture_bot.infrastructure.sqlite.family_accounts import (
     SqliteFamilyAccounts,
+)
+from family_culture_bot.infrastructure.sqlite.planned_activities import (
+    SqlitePlannedActivities,
 )
 from family_culture_bot.infrastructure.telegram.telegram_message_sender import (
     TelegramMessageSender,
@@ -203,6 +212,7 @@ def main(environ: Mapping[str, str] | None = None) -> int:
         return _fail(str(error), _FAILURE_EXIT)
     accounts = SqliteFamilyAccounts(database)
     log = SqliteDeliveryLog(database)
+    plans = SqlitePlannedActivities(database)
     source = CombinedActivitySource((MadridActivitySource(), madrid_libraries_source()))
     sender = TelegramMessageSender(token, sleep=time.sleep)
     try:
@@ -296,6 +306,18 @@ def main(environ: Mapping[str, str] | None = None) -> int:
         show_configuration=lambda chat_id: show_family_configuration(
             chat_id, accounts=accounts, sender=sender
         ),
+        show_plan=lambda chat_id: show_plan(chat_id, plans=plans, sender=sender),
+        add_to_plan=lambda chat_id, reference: add_activity_to_plan(
+            chat_id,
+            reference,
+            source=source,
+            plans=plans,
+            sender=sender,
+        ),
+        remove_from_plan=lambda chat_id, reference: remove_activity_from_plan(
+            chat_id, reference, plans=plans, sender=sender
+        ),
+        clear_plan=lambda chat_id: clear_plan(chat_id, plans=plans, sender=sender),
         repeat_step=lambda chat_id: _repeat_pending_step(chat_id, **step_context),
         answer_question=lambda chat_id, question: answer_family_question(
             chat_id,

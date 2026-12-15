@@ -60,6 +60,7 @@ Comandos principales:
 
 - `/privacidad`: muestra la información completa y los datos guardados.
 - `/configuracion`: muestra distrito, edades y proveedor, y permite cambiarlos.
+- `/agenda`: muestra las actividades guardadas y permite quitarlas o vaciar la lista.
 - `/perfil`: sustituye distrito y franja de edad.
 - `/clave`: cambia o elimina el proveedor y la clave de IA.
 - `/borrar`: retira los consentimientos y suprime los datos de uso.

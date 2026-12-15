@@ -203,12 +203,11 @@ def test_only_help_has_buttons() -> None:
         assert has_buttons is (guide is ChatGuide.HELP)
     for kind in FIXED_KINDS:
         assert compose_activity_answer(kind, (), THURSDAY, THURSDAY).buttons == ()
-    assert (
-        compose_activity_answer(
-            ChatAnswerKind.ACTIVITIES, (ACTIVITY,), THURSDAY, THURSDAY
-        ).buttons
-        == ()
+    activity_message = compose_activity_answer(
+        ChatAnswerKind.ACTIVITIES, (ACTIVITY,), THURSDAY, THURSDAY
     )
+    assert [button.text for button in activity_message.buttons] == ["➕ Añadir 1"]
+    assert activity_message.buttons[0].key.startswith("plan:add:")
 
 
 def test_buttons_do_not_name_profile_data() -> None:

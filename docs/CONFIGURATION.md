@@ -42,6 +42,7 @@ transferencia internacional aplicable.
 SQLite guarda:
 
 - cuenta, estado del alta, distrito y franjas de edad por `chat_id`;
+- actividades guardadas en la agenda personal, con fecha, lugar y enlace;
 - consentimientos con versión, fecha y proveedor;
 - proveedor activo o pendiente y una única clave cifrada, con IV aleatorio y
   el `chat_id` como dato asociado;

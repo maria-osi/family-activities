@@ -37,6 +37,10 @@ el exceso.
 
 ## Comandos
 
+- `/agenda`: muestra las actividades que la familia ha guardado, ordenadas por
+  fecha. Cada resultado cultural lleva un número y un botón para añadirlo; la
+  agenda permite quitar actividades individuales o vaciarla entera. También se
+  puede preguntar «¿qué hay en mi agenda?» o «¿qué tengo en mi plan?».
 - `/configuracion`: muestra el distrito, las franjas de edad, el proveedor y el
   estado de la clave. Incluye botones para cambiar distrito o edades y para
   cambiar de proveedor de IA o volver al modo local.

@@ -48,6 +48,7 @@ La migración `001_initial_schema.sql` crea:
 - `families`: estado, perfil, clave cifrada, consentimientos y límite de tasa;
 - `bot_state`: último `update_id`;
 - `weekly_deliveries` y `delivered_activities`: historial por familia;
+- `planned_activities`: agenda personal persistente por familia;
 - `blocked_family_data`: datos apartados por supresión o rectificación.
 
 La migración `002_add_llm_provider.sql` añade el proveedor activo, la selección
