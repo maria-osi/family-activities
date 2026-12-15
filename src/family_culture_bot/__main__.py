@@ -79,6 +79,9 @@ from family_culture_bot.infrastructure.gemini.gemini_query_interpreter import (
 from family_culture_bot.infrastructure.groq.groq_query_interpreter import (
     DEFAULT_GROQ_MODEL,
 )
+from family_culture_bot.infrastructure.langfuse.langfuse_usage_recorder import (
+    LangfuseUsageRecorder,
+)
 from family_culture_bot.infrastructure.llm.provider_query_interpreter_factory import (
     ProviderQueryInterpreterFactory,
 )
@@ -133,6 +136,10 @@ _GROQ_MODEL = "GROQ_MODEL"
 _OPENAI_MODEL = "OPENAI_MODEL"
 _CLAUDE_MODEL = "CLAUDE_MODEL"
 _GEMINI_MODEL = "GEMINI_MODEL"
+_LANGFUSE_PUBLIC_KEY = "LANGFUSE_PUBLIC_KEY"
+_LANGFUSE_SECRET_KEY = "LANGFUSE_SECRET_KEY"
+_LANGFUSE_HOST = "LANGFUSE_HOST"
+_LANGFUSE = (_LANGFUSE_PUBLIC_KEY, _LANGFUSE_SECRET_KEY, _LANGFUSE_HOST)
 _REQUIRED = (_TOKEN, _MASTER_KEY, _CONTROLLER_CONTACT, _DATABASE_PATH)
 _DEFAULT_SEND_TIME = "09:00"
 _DEFAULT_MAX_USERS = 4
@@ -151,6 +158,19 @@ def _fail(message: str, code: int) -> int:
 
 def _read_variable(environ: Mapping[str, str], name: str) -> str:
     return environ.get(name, "").strip()
+
+
+def _build_usage_recorder(
+    environ: Mapping[str, str],
+) -> LangfuseUsageRecorder | None:
+    """Langfuse es opcional: sin ninguna variable no se registra el consumo."""
+    values = [_read_variable(environ, name) for name in _LANGFUSE]
+    if not any(values):
+        return None
+    missing = [name for name, value in zip(_LANGFUSE, values, strict=True) if not value]
+    if missing:
+        raise ValueError(f"Falta la variable de entorno {', '.join(missing)}.")
+    return LangfuseUsageRecorder(*values)
 
 
 def _parse_max_users(text: str) -> int | None:
@@ -198,6 +218,10 @@ def main(environ: Mapping[str, str] | None = None) -> int:
             _CONFIG_ERROR_EXIT,
         )
     try:
+        usage_recorder = _build_usage_recorder(environ)
+    except ValueError as error:
+        return _fail(str(error), _CONFIG_ERROR_EXIT)
+    try:
         area_map = YamlAreaMapReader().find_area_map()
         profile_defaults = find_profile_defaults(YamlProfileDefaultsReader())
         notice = find_privacy_notice(
@@ -225,6 +249,7 @@ def main(environ: Mapping[str, str] | None = None) -> int:
         claude_model=_read_variable(environ, _CLAUDE_MODEL) or DEFAULT_CLAUDE_MODEL,
         gemini_model=_read_variable(environ, _GEMINI_MODEL) or DEFAULT_GEMINI_MODEL,
         area_map=area_map,
+        usage_recorder=usage_recorder,
     )
 
     failures: list[BaseException] = []

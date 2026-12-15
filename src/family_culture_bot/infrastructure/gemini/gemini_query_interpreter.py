@@ -1,16 +1,23 @@
 import json
+import time
 from collections.abc import Callable
 from http import HTTPStatus
 from http.client import HTTPSConnection
 from urllib.parse import quote
 
+from family_culture_bot.application.llm_usage_recorder import LlmUsageRecorder
 from family_culture_bot.domain.activity_question import AreaMap
+from family_culture_bot.domain.llm_provider import LlmProvider
 from family_culture_bot.infrastructure.interpreter.http_query_interpreter import (
     INSTRUCTIONS,
     JSON_SCHEMA,
     TIMEOUT_SECONDS,
     Connection,
     HttpQueryInterpreter,
+)
+from family_culture_bot.infrastructure.interpreter.llm_usage_reporter import (
+    LlmUsageReporter,
+    read_token_counts,
 )
 
 DEFAULT_GEMINI_MODEL = "gemini-2.0-flash-001"
@@ -50,6 +57,8 @@ class GeminiQueryInterpreter(HttpQueryInterpreter):
         area_map: AreaMap,
         *,
         connection_factory: Callable[[], Connection] = _open_gemini_connection,
+        usage_recorder: LlmUsageRecorder | None = None,
+        clock: Callable[[], float] = time.monotonic,
     ) -> None:
         path = f"/v1beta/models/{quote(model.strip(), safe='')}:generateContent"
         super().__init__(
@@ -57,6 +66,14 @@ class GeminiQueryInterpreter(HttpQueryInterpreter):
             model,
             area_map,
             connection_factory=connection_factory,
+            usage_reporter=LlmUsageReporter(
+                LlmProvider.GEMINI,
+                usage_recorder,
+                lambda raw: read_token_counts(
+                    raw, "usageMetadata", "promptTokenCount", "candidatesTokenCount"
+                ),
+                clock=clock,
+            ),
             path=path,
             build_payload=_payload,
             parse_content=_parse,

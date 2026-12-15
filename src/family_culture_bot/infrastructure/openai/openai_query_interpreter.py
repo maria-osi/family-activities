@@ -1,14 +1,21 @@
 import json
+import time
 from collections.abc import Callable
 from http.client import HTTPSConnection
 
+from family_culture_bot.application.llm_usage_recorder import LlmUsageRecorder
 from family_culture_bot.domain.activity_question import AreaMap
+from family_culture_bot.domain.llm_provider import LlmProvider
 from family_culture_bot.infrastructure.interpreter.http_query_interpreter import (
     INSTRUCTIONS,
     JSON_SCHEMA,
     TIMEOUT_SECONDS,
     Connection,
     HttpQueryInterpreter,
+)
+from family_culture_bot.infrastructure.interpreter.llm_usage_reporter import (
+    LlmUsageReporter,
+    read_token_counts,
 )
 
 DEFAULT_OPENAI_MODEL = "gpt-4o-mini"
@@ -58,12 +65,22 @@ class OpenAIQueryInterpreter(HttpQueryInterpreter):
         area_map: AreaMap,
         *,
         connection_factory: Callable[[], Connection] = _open_openai_connection,
+        usage_recorder: LlmUsageRecorder | None = None,
+        clock: Callable[[], float] = time.monotonic,
     ) -> None:
         super().__init__(
             api_key,
             model,
             area_map,
             connection_factory=connection_factory,
+            usage_reporter=LlmUsageReporter(
+                LlmProvider.OPENAI,
+                usage_recorder,
+                lambda raw: read_token_counts(
+                    raw, "usage", "prompt_tokens", "completion_tokens"
+                ),
+                clock=clock,
+            ),
             path=_PATH,
             build_payload=_payload,
             parse_content=_parse,

@@ -23,9 +23,13 @@ por asesoría jurídica. Revisión técnica: 14 de diciembre de 2026.
 | Consentimientos, versión y fecha | Demostrar cada consentimiento | Hasta `/borrar`, después bloqueado |
 | Viernes y huellas enviadas | Evitar duplicados | 56 días |
 | Actividades guardadas | Recordar la agenda personal de cada familia | Hasta quitarlas, vaciar la agenda o `/borrar` |
+| Metadatos de consumo de IA (solo si la titular activa Langfuse) | Medir tokens, latencia y coste por modelo | Según la retención del proyecto de Langfuse; sin `chat_id` ni texto, no se vinculan a una familia |
 | Datos bloqueados | Atender responsabilidades legales sin uso ordinario | 3 años; al sustituir una clave solo quedan proveedor, evidencia del consentimiento y huella irreversible |
 
 No se guardan nombres, apellidos, fechas de nacimiento ni texto de preguntas.
+Langfuse recibe solo proveedor, modelo, número de tokens, latencia y resultado
+de cada llamada; nunca el texto de la pregunta, la respuesta, la clave ni el
+`chat_id`.
 
 ## Base y consentimiento
 
@@ -51,6 +55,9 @@ LOPDGDD 7).
 - **Groq, OpenAI, Anthropic o Google:** el proveedor que elija la familia actúa
   bajo su cuenta comercial, DPA y clave; recibe solo el texto de una pregunta
   ambigua. El bot no admite una clave si la persona no confirma esas condiciones.
+- **Langfuse:** servicio opcional de la titular para medir el consumo de IA.
+  Recibe únicamente metadatos técnicos sin identificadores de familia. Se
+  activa con `LANGFUSE_*` y, sin esas variables, no se envía nada.
 - **Fuentes culturales:** no reciben datos personales.
 
 ## Railway, proveedores de IA y transferencias internacionales
@@ -85,6 +92,42 @@ persona confirme también un mecanismo válido para la transferencia internacion
 de su contrato. Esta declaración no sustituye la comprobación contractual: la
 responsable debe revisar periódicamente DPA, subencargados y mecanismo aplicable
 de Groq, OpenAI, Anthropic y Google mientras esos proveedores estén habilitados.
+
+## Langfuse (opcional)
+
+Langfuse solo se activa si la titular define las tres variables `LANGFUSE_*`.
+Sin ellas no sale ningún dato y esta sección no aplica.
+
+- **Datos y minimización (RGPD 5.1.c y 25):** el puerto `LlmUsageRecorder` solo
+  admite proveedor, modelo, tokens, latencia y resultado, más la marca de tiempo
+  del evento. No incluye `chat_id`, texto, respuesta ni clave, así que Langfuse no
+  puede vincular una llamada a una familia. Se tratan con cautela como posibles
+  datos personales, porque la titular conoce el momento en que cada familia
+  pregunta. Si no son vinculables, el RGPD 11 libera de atender derechos sobre
+  ellos; si lo fueran, se atienden por el contacto de `CONTROLLER_CONTACT`.
+- **Base (RGPD 6.1.f):** interés legítimo de la titular en controlar el gasto y
+  la fiabilidad de los modelos. La ponderación es favorable por la ausencia de
+  identificadores, la ausencia de contenido y la expectativa razonable de
+  medición técnica. No sustituye al consentimiento de la familia para enviar su
+  pregunta al proveedor de IA, que no cambia.
+- **Encargado (RGPD 28):** [Langfuse GmbH](https://langfuse.com/security/dpa)
+  ofrece un DPA que cubre todos los planes de Langfuse Cloud, incluido Hobby;
+  la revisión indicada en su web es del 17 de octubre de 2025 (consulta del 15 de
+  diciembre de 2026). La titular debe formalizarlo y guardar la evidencia.
+- **Transferencias (RGPD 44 a 49):** la [región UE](https://langfuse.com/security/data-regions)
+  de Langfuse Cloud (`https://cloud.langfuse.com`) aloja los datos en Irlanda, con
+  copias en otra región de la UE. La titular debe usar siempre esa región y
+  revisar la lista de subencargados. No debe apuntar `LANGFUSE_HOST` a la región
+  de EE. UU. sin una base de transferencia documentada.
+- **Conservación (RGPD 5.1.e):** la titular debe fijar en el proyecto la menor
+  retención que permita controlar costes (propuesta: 30 días). No hay un periodo
+  verificado para el plan Hobby.
+- **Transparencia (RGPD 13 y 14) y registro (RGPD 30):** si se activa, el aviso
+  de privacidad debe nombrar a Langfuse como destinatario de metadatos
+  técnicos y la titular debe añadir el tratamiento a su registro de actividades.
+- **Seguridad (RGPD 32):** `LANGFUSE_SECRET_KEY` vive solo en variables de
+  Railway y `.env`, nunca en Git ni en logs; el host debe ser https y el envío
+  falla sin afectar al bot. Se rota la clave si hay indicios de exposición.
 
 ## Derechos
 
@@ -134,7 +177,8 @@ su DPA y política. La guía de operación documenta revisión e incidentes.
 | Pérdida o corrupción del volumen | Volumen persistente y procedimiento de copias | Aún falta decidir y probar el calendario |
 | Restaurar datos suprimidos | Bloqueo y procedimiento de restauración | Requiere registro operativo de solicitudes posteriores |
 | Transferencia internacional | DPF o mecanismo contractual aplicable; cuenta comercial y DPA exigidos para IA | Cambios de certificación, contrato, DPA o subencargados |
-| Coste o abuso | Tope de familias, límite por chat y una réplica | No hay límite de gasto del workspace configurado |
+| Coste o abuso | Tope de familias, límite por chat y una réplica; Langfuse, si se activa, muestra tokens y coste por modelo | Solo observa: no hay límite de gasto del workspace configurado |
+| Fuga de datos hacia Langfuse | El puerto `LlmUsageRecorder` solo admite metadatos; host https, proyecto en la UE y fallos sin efecto sobre el bot | Un cambio futuro del adaptador podría ampliar lo que se envía |
 | Datos de menores | Franja sin nombre ni fecha; aceptación de adulto | Verificación de tutela solo declarativa |
 
 ## Resultado y pendientes
@@ -146,6 +190,8 @@ cada familia. No se declara la DPIA cerrada. Antes de ampliar el piloto quedan:
 - confirmar formalización de cada DPA y revisar mecanismos de transferencia y
   subencargados;
 - fijar un límite de gasto;
+- si se activa Langfuse: formalizar su DPA, usar la región UE, fijar la
+  retención, citarlo en el aviso de privacidad y en el registro de actividades;
 - decidir, probar y registrar copias y restauraciones;
 - definir los procedimientos de limitación, oposición y portabilidad;
 - repetir la revisión del DPF y del DPA cuando cambien las condiciones.

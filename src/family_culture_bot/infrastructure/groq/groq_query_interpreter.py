@@ -1,4 +1,5 @@
 import json
+import time
 from collections.abc import Callable
 from datetime import date
 from http import HTTPStatus
@@ -11,9 +12,15 @@ from family_culture_bot.application.answer_activity_question import (
     QueryInterpreterError,
     QueryInterpreterFailure,
 )
+from family_culture_bot.application.llm_usage_recorder import LlmUsageRecorder
 from family_culture_bot.domain.activity_question import AreaMap
 from family_culture_bot.domain.interpret_activity_question import (
     interpret_activity_question_phrases,
+)
+from family_culture_bot.domain.llm_provider import LlmProvider
+from family_culture_bot.infrastructure.interpreter.llm_usage_reporter import (
+    LlmUsageReporter,
+    read_token_counts,
 )
 from family_culture_bot.infrastructure.interpreter.local_query_interpreter import (
     map_activity_question_result,
@@ -121,6 +128,8 @@ class GroqQueryInterpreter:
         area_map: AreaMap,
         *,
         connection_factory: Callable[[], _Connection] = _open_groq_connection,
+        usage_recorder: LlmUsageRecorder | None = None,
+        clock: Callable[[], float] = time.monotonic,
     ) -> None:
         if not isinstance(api_key, str) or not api_key.strip():
             raise ValueError("Falta la clave de Groq.")
@@ -130,6 +139,14 @@ class GroqQueryInterpreter:
         self._model = model.strip()
         self._area_map = area_map
         self._connection_factory = connection_factory
+        self._usage_reporter = LlmUsageReporter(
+            LlmProvider.GROQ,
+            usage_recorder,
+            lambda raw: read_token_counts(
+                raw, "usage", "prompt_tokens", "completion_tokens"
+            ),
+            clock=clock,
+        )
 
     def interpret_activity_question(
         self, question: str, *, today: date, home_area: str | None = None
@@ -188,6 +205,7 @@ class GroqQueryInterpreter:
             "Content-Type": "application/json",
         }
         connection = None
+        started = self._usage_reporter.start()
         try:
             connection = self._connection_factory()
             connection.request("POST", _PATH, body, headers)
@@ -209,6 +227,7 @@ class GroqQueryInterpreter:
                     connection.close()
                 except (OSError, HTTPException):
                     pass
+        self._usage_reporter.report(self._model, started, status, raw)
         if status == HTTPStatus.TOO_MANY_REQUESTS:
             raise _FatalError(QueryInterpreterFailure.QUOTA, retry_after=retry_after)
         if status in (HTTPStatus.UNAUTHORIZED, HTTPStatus.FORBIDDEN):

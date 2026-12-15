@@ -460,12 +460,13 @@ def test_provider_models_come_from_the_environment(
     )
     assert root.main(complete(tmp_path)) == 0
 
-    assert built[0] | {"area_map": None} == {
+    assert built[0] | {"area_map": None, "usage_recorder": None} == {
         "groq_model": "groq-x",
         "openai_model": "openai-x",
         "claude_model": "claude-x",
         "gemini_model": "gemini-x",
         "area_map": None,
+        "usage_recorder": None,
     }
     assert built[1]["groq_model"] == "openai/gpt-oss-20b"
     assert built[1]["openai_model"] == "gpt-4o-mini"

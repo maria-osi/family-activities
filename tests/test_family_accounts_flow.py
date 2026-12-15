@@ -495,10 +495,11 @@ def test_existing_key_is_named_and_can_return_to_provider_selection(accounts, ci
     accept_groq_consent(CHAT, at=NOW, **common(accounts, sender))
 
     message = sender.sent[-1][1]
+    assert "Escribe aquí, en un mensaje, tu clave de OpenAI" in message.plain_text
     assert "Ya tienes una clave de Groq guardada y cifrada" in message.plain_text
     assert [button.text for button in message.buttons] == [
         "Quitar la clave",
-        "Cambiar proveedor",
+        "Elegir otro proveedor",
         "Cancelar",
     ]
 

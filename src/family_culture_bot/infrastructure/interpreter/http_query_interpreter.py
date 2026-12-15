@@ -15,6 +15,9 @@ from family_culture_bot.domain.activity_question import AreaMap
 from family_culture_bot.domain.interpret_activity_question import (
     interpret_activity_question_phrases,
 )
+from family_culture_bot.infrastructure.interpreter.llm_usage_reporter import (
+    LlmUsageReporter,
+)
 from family_culture_bot.infrastructure.interpreter.local_query_interpreter import (
     map_activity_question_result,
 )
@@ -105,6 +108,7 @@ class HttpQueryInterpreter:
         area_map: AreaMap,
         *,
         connection_factory: Callable[[], Connection],
+        usage_reporter: LlmUsageReporter,
         path: str,
         build_payload: Callable[[str, str], dict[str, object]],
         parse_content: Callable[[bytes], object],
@@ -121,6 +125,7 @@ class HttpQueryInterpreter:
         self._model = model.strip()
         self._area_map = area_map
         self._connection_factory = connection_factory
+        self._usage_reporter = usage_reporter
         self._path = path
         self._build_payload = build_payload
         self._parse_content = parse_content
@@ -170,6 +175,7 @@ class HttpQueryInterpreter:
 
     def _post(self, body: bytes) -> dict[str, str | None]:
         connection = None
+        started = self._usage_reporter.start()
         try:
             connection = self._connection_factory()
             connection.request("POST", self._path, body, self._headers(self._api_key))
@@ -191,6 +197,7 @@ class HttpQueryInterpreter:
                     connection.close()
                 except (OSError, HTTPException) as error:
                     raise RetryableError(QueryInterpreterFailure.NETWORK) from error
+        self._usage_reporter.report(self._model, started, status, raw)
         if len(raw) > MAX_RESPONSE_BYTES:
             raise FatalError(QueryInterpreterFailure.INVALID_SHAPE)
         if status == HTTPStatus.TOO_MANY_REQUESTS:
