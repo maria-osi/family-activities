@@ -162,6 +162,10 @@ class Harness:
             erase_data=self.action("erase_data"),
             show_privacy=self.action("show_privacy"),
             show_configuration=self.action("show_configuration"),
+            show_plan=self.action("show_plan"),
+            add_to_plan=self.action("add_to_plan"),
+            remove_from_plan=self.action("remove_from_plan"),
+            clear_plan=self.action("clear_plan"),
             repeat_step=self.action("repeat_step"),
             answer_question=self.action("answer_question"),
             send_guide=self.action("send_guide"),
@@ -385,6 +389,26 @@ def test_long_question_gets_too_long_guide_and_exact_limit_is_answered() -> None
     ]
 
 
+def test_plan_commands_and_natural_questions_are_routed_before_search() -> None:
+    harness = Harness(
+        ok(
+            message(1, "/agenda"),
+            message(2, "¿Qué hay en mi agenda?"),
+            message(3, "¿Qué tengo en mi plan?"),
+            message(4, "Vaciar mi agenda"),
+        )
+    )
+
+    harness.run()
+
+    assert harness.effects == [
+        ("show_plan", CHAT),
+        ("show_plan", CHAT),
+        ("show_plan", CHAT),
+        ("clear_plan", CHAT),
+    ]
+
+
 def test_non_text_message_gets_text_only_guide() -> None:
     update = {"update_id": 1, "message": {"chat": {"id": CHAT, "type": "private"}}}
     harness = Harness(ok(update, message(2, None, voice={"file_id": "x"})))
@@ -598,6 +622,24 @@ def test_change_provider_from_key_request_returns_to_provider_selection() -> Non
     harness.run()
 
     assert harness.effects == [("reselect_provider", CHAT)]
+
+
+def test_plan_buttons_add_remove_and_clear() -> None:
+    harness = Harness(
+        ok(
+            callback(1, "plan:add:abc123"),
+            callback(2, "plan:remove:def456"),
+            callback(3, "plan:clear"),
+        )
+    )
+
+    harness.run()
+
+    assert harness.effects == [
+        ("add_to_plan", CHAT, "abc123"),
+        ("remove_from_plan", CHAT, "def456"),
+        ("clear_plan", CHAT),
+    ]
 
 
 def test_example_button_outside_the_active_step_repeats_the_pending_step() -> None:

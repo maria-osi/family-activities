@@ -182,6 +182,7 @@ def test_late_start_sends_once_and_records_only_friday_and_fingerprints(
         "text",
         "parse_mode",
         "disable_web_page_preview",
+        "reply_markup",
     }
     assert request["body"]["chat_id"] == CHAT_ID
     assert "Taller ficticio" in request["body"]["text"]

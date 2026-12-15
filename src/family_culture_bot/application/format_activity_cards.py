@@ -118,9 +118,14 @@ def _time_line(activity: CulturalActivitySummary) -> str:
     return f"\n{_TIME_SYMBOL} {activity.start_time:%H:%M}"
 
 
-def _activity_spans(activity: CulturalActivitySummary) -> tuple[TextSpan, ...]:
+def _activity_spans(
+    activity: CulturalActivitySummary, position: int | None = None
+) -> tuple[TextSpan, ...]:
+    title = _truncate(activity.title, _MAX_TITLE)
+    if position is not None:
+        title = f"{position}. {title}"
     spans = [
-        TextSpan(_truncate(activity.title, _MAX_TITLE), bold=True),
+        TextSpan(title, bold=True),
         TextSpan(
             f"{_time_line(activity)}"
             f"\n{_VENUE_SYMBOL} {_truncate(activity.venue, _MAX_VENUE)}"
@@ -140,6 +145,7 @@ def format_activity_cards(
     *,
     notice: tuple[TextSpan, ...] = (),
     limit: int = TELEGRAM_MESSAGE_LIMIT,
+    numbered: bool = False,
 ) -> tuple[RichMessage, tuple[CulturalActivitySummary, ...]]:
     spans = title
     included: list[CulturalActivitySummary] = []
@@ -157,7 +163,10 @@ def format_activity_cards(
                 TextSpan("\n\n"),
                 TextSpan(_PROXIMITY_HEADINGS[activity.proximity], bold=True),
             )
-        candidate = spans + heading + (TextSpan("\n\n"),) + _activity_spans(activity)
+        position = len(included) + 1 if numbered else None
+        candidate = (
+            spans + heading + (TextSpan("\n\n"),) + _activity_spans(activity, position)
+        )
         full_text = RichMessage(candidate + notice).plain_text
         if measure_length(full_text) > limit:
             break

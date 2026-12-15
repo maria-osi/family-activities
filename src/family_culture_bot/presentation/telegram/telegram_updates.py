@@ -9,6 +9,15 @@ from typing import Protocol
 from family_culture_bot.application.chat_examples import find_chat_example_question
 from family_culture_bot.application.check_message_rate import RateVerdict
 from family_culture_bot.application.find_chat_step import ChatStep
+from family_culture_bot.application.plan_buttons import (
+    ADD_TO_PLAN_PREFIX,
+    CLEAR_PLAN_KEY,
+    REMOVE_FROM_PLAN_PREFIX,
+)
+from family_culture_bot.application.recognize_plan_request import (
+    is_clear_plan_request,
+    is_show_plan_request,
+)
 from family_culture_bot.application.registration_buttons import (
     AREA_KEY_PREFIX,
     CHANGE_PROFILE_KEY,
@@ -189,6 +198,10 @@ class ChatActions:
     save_last_update_id: Callable[[int], object]
     choose_provider: Callable[[int, str], object] = lambda _chat_id, _provider: None
     show_configuration: Callable[[int], object] = lambda _chat_id: None
+    show_plan: Callable[[int], object] = lambda _chat_id: None
+    add_to_plan: Callable[[int, str], object] = lambda _chat_id, _reference: None
+    remove_from_plan: Callable[[int, str], object] = lambda _chat_id, _reference: None
+    clear_plan: Callable[[int], object] = lambda _chat_id: None
 
 
 def run_telegram_updates(
@@ -293,6 +306,8 @@ def _dispatch_message(
         actions.show_privacy(chat_id)
     elif command == "/configuracion":
         actions.show_configuration(chat_id)
+    elif command == "/agenda":
+        actions.show_plan(chat_id)
     elif step is ChatStep.NEW:
         actions.start_registration(chat_id)
     elif text is None:
@@ -303,6 +318,10 @@ def _dispatch_message(
         actions.request_key_change(chat_id)
     elif command == "/perfil":
         actions.restart_profile(chat_id)
+    elif command is None and is_show_plan_request(text):
+        actions.show_plan(chat_id)
+    elif command is None and is_clear_plan_request(text):
+        actions.clear_plan(chat_id)
     elif command is None and len(text) > MAX_QUESTION_LENGTH:
         actions.send_guide(chat_id, ChatGuide.TOO_LONG)
     elif command is None:
@@ -364,6 +383,12 @@ def _dispatch_callback_query(
             actions.reselect_provider(chat_id)
         else:
             actions.request_key_change(chat_id)
+    elif data == CLEAR_PLAN_KEY:
+        actions.clear_plan(chat_id)
+    elif data.startswith(ADD_TO_PLAN_PREFIX):
+        actions.add_to_plan(chat_id, data[len(ADD_TO_PLAN_PREFIX) :])
+    elif data.startswith(REMOVE_FROM_PLAN_PREFIX):
+        actions.remove_from_plan(chat_id, data[len(REMOVE_FROM_PLAN_PREFIX) :])
     elif data.startswith(AREA_KEY_PREFIX):
         actions.choose_area(chat_id, data[len(AREA_KEY_PREFIX) :])
     elif data.startswith(PROVIDER_KEY_PREFIX):

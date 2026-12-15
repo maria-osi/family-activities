@@ -24,8 +24,8 @@ educativas o de protección, ni para datos de salud o categorías especiales.
 ## Datos y modelos
 
 El bot guarda el identificador de chat, perfil, consentimientos, estado, límite
-de tasa, clave cifrada opcional e historial de envíos. No guarda preguntas,
-nombres, apellidos ni fechas de nacimiento.
+de tasa, clave cifrada opcional, historial de envíos y actividades añadidas a la
+agenda personal. No guarda preguntas, nombres, apellidos ni fechas de nacimiento.
 
 El intérprete local es el camino principal. Si la familia elige un proveedor,
 confirma una cuenta comercial con DPA, consiente y guarda una clave, ese proveedor

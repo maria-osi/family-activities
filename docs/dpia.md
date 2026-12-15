@@ -22,6 +22,7 @@ por asesoría jurídica. Revisión técnica: 14 de diciembre de 2026.
 | Estado y fecha de alta | Completar el alta y aplicar el tope | Hasta `/borrar`; 7 días si queda incompleta |
 | Consentimientos, versión y fecha | Demostrar cada consentimiento | Hasta `/borrar`, después bloqueado |
 | Viernes y huellas enviadas | Evitar duplicados | 56 días |
+| Actividades guardadas | Recordar la agenda personal de cada familia | Hasta quitarlas, vaciar la agenda o `/borrar` |
 | Datos bloqueados | Atender responsabilidades legales sin uso ordinario | 3 años; al sustituir una clave solo quedan proveedor, evidencia del consentimiento y huella irreversible |
 
 No se guardan nombres, apellidos, fechas de nacimiento ni texto de preguntas.
@@ -89,7 +90,7 @@ de Groq, OpenAI, Anthropic y Google mientras esos proveedores estén habilitados
 
 - acceso: `/privacidad`;
 - rectificación: `/perfil` y `/clave`;
-- supresión: `/borrar`;
+- supresión: quitar una actividad, vaciar la agenda o usar `/borrar`;
 - retirada del consentimiento del proveedor: eliminar la clave con `/clave`;
 - limitación, oposición, portabilidad y reclamaciones: contacto de la persona
   responsable mostrado por `CONTROLLER_CONTACT`.

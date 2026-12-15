@@ -10,6 +10,7 @@ from family_culture_bot.application.format_activity_cards import (
     format_activity_cards,
     format_activity_date,
 )
+from family_culture_bot.application.plan_buttons import compose_add_to_plan_buttons
 from family_culture_bot.application.rich_message import (
     MessageButton,
     RichMessage,
@@ -132,10 +133,13 @@ def compose_activity_answer(
         return RichMessage((TextSpan(_ANSWER_TEXTS[kind]),) + notice)
     if not activities:
         raise ValueError("Una respuesta con fichas necesita al menos una ficha.")
-    message, _ = format_activity_cards(
-        (_format_title(start_date, end_date),), activities, notice=notice
+    message, included = format_activity_cards(
+        (_format_title(start_date, end_date),),
+        activities,
+        notice=notice,
+        numbered=True,
     )
-    return message
+    return RichMessage(message.spans, compose_add_to_plan_buttons(included))
 
 
 def compose_chat_guide(guide: ChatGuide) -> RichMessage:

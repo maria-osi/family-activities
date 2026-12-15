@@ -6,6 +6,7 @@
 - claves de Groq, OpenAI, Anthropic o Google de las familias;
 - `chat_id`, distrito, franja de edad y consentimientos;
 - historial de envíos y datos bloqueados;
+- actividades guardadas en la agenda personal de cada familia;
 - volumen SQLite, código y configuración del servicio.
 
 ## Límites de confianza
@@ -27,6 +28,7 @@ públicas no reciben datos personales.
 | Dos consumidores o escritores | Una réplica; un 409 de Telegram espera y reintenta; SQLite usa transacciones inmediatas y WAL. |
 | Base efímera por volumen ausente | `DATABASE_PATH` debe apuntar a un directorio ya montado y escribible; el proceso no lo crea. |
 | Repetición tras redespliegue | `last_update_id` y envíos confirmados persisten en SQLite. |
+| Agenda de una familia visible para otra | Clave compuesta con `chat_id`, acceso siempre acotado al chat y borrado en cascada. |
 | Abuso y gasto | `MAX_USERS`, cinco acciones por minuto y chat, preguntas de 300 caracteres, tiempos de espera y reintentos acotados. |
 | Fuga por errores | Eventos técnicos sin `chat_id`, textos ni claves; adaptadores traducen errores sin causa sensible. |
 | Copia restaura datos suprimidos | Procedimiento de restauración exige volver a aplicar supresiones posteriores antes de reabrir. |

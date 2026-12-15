@@ -2,7 +2,7 @@
 # /privacidad y antes de pedir la clave del proveedor. `version` se guarda con cada
 # consentimiento: súbela cuando cambie el sentido de un texto.
 # `{controller_contact}` se sustituye por la variable CONTROLLER_CONTACT.
-version: "2026-12-14-friendly-provider"
+version: "2026-12-15-planned-activities"
 
 basic: |-
   Antes de empezar, esto es lo básico sobre tus datos.
@@ -29,6 +29,7 @@ full: |-
   • Estado y fecha de alta: llevar el alta y aplicar el tope de familias. Hasta /borrar; un alta sin terminar se borra a los 7 días.
   • Consentimientos con su fecha y versión: demostrar que los diste. Hasta /borrar.
   • Viernes enviados y huellas de las fichas: no repetirte actividades. 56 días.
+  • Actividades de tu agenda personal: recordar tus planes. Hasta que las quites, vacíes la agenda o uses /borrar.
   • Datos bloqueados: lo que corriges o suprimes se reserva, sin uso, a disposición de jueces, tribunales, Ministerio Fiscal y autoridades de protección de datos durante 3 años desde el bloqueo; después se destruye.
   No guardo el texto de tus preguntas, ni nombres, ni apellidos, ni fechas de nacimiento.
 

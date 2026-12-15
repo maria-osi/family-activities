@@ -26,5 +26,10 @@ def find_activity_fingerprint(source_url: str, start_date: date) -> str:
     return sha256(material.encode("utf-8")).hexdigest()
 
 
+def find_activity_reference(source_url: str, start_date: date) -> str:
+    """Referencia breve y estable apta para un callback de Telegram."""
+    return find_activity_fingerprint(source_url, start_date)[:24]
+
+
 def find_retention_cutoff(delivery_date: date) -> date:
     return delivery_date - timedelta(days=DELIVERY_RETENTION_DAYS)
