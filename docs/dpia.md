@@ -122,9 +122,10 @@ Sin ellas no sale ningún dato y esta sección no aplica.
 - **Conservación (RGPD 5.1.e):** la titular debe fijar en el proyecto la menor
   retención que permita controlar costes (propuesta: 30 días). No hay un periodo
   verificado para el plan Hobby.
-- **Transparencia (RGPD 13 y 14) y registro (RGPD 30):** si se activa, el aviso
-  de privacidad debe nombrar a Langfuse como destinatario de metadatos
-  técnicos y la titular debe añadir el tratamiento a su registro de actividades.
+- **Transparencia (RGPD 13 y 14) y registro (RGPD 30):** el aviso completo
+  (`/privacidad`, versión `2026-12-15-langfuse`) nombra a Langfuse, los datos
+  técnicos, la base y el derecho de oposición. La titular debe añadir el
+  tratamiento a su registro de actividades.
 - **Seguridad (RGPD 32):** `LANGFUSE_SECRET_KEY` vive solo en variables de
   Railway y `.env`, nunca en Git ni en logs; el host debe ser https y el envío
   falla sin afectar al bot. Se rota la clave si hay indicios de exposición.
@@ -191,7 +192,7 @@ cada familia. No se declara la DPIA cerrada. Antes de ampliar el piloto quedan:
   subencargados;
 - fijar un límite de gasto;
 - si se activa Langfuse: formalizar su DPA, usar la región UE, fijar la
-  retención, citarlo en el aviso de privacidad y en el registro de actividades;
+  retención, añadirlo al registro de actividades;
 - decidir, probar y registrar copias y restauraciones;
 - definir los procedimientos de limitación, oposición y portabilidad;
 - repetir la revisión del DPF y del DPA cuando cambien las condiciones.
