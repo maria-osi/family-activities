@@ -157,6 +157,7 @@ class GroqQueryInterpreter:
             date_phrase=fields["date_phrase"],
             latitude=fields["latitude"],
             longitude=fields["longitude"],
+            age_years=fields["age"],
             today=today,
             area_map=self._area_map,
             home_area=home_area,

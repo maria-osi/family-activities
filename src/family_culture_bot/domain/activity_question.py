@@ -70,6 +70,7 @@ class ActivityQuestion:
     end_date: date
     district: str | None = field(default=None, repr=False)
     point: tuple[float, float] | None = field(default=None, repr=False)
+    age_years: int | None = field(default=None, repr=False)
 
 
 class ClarificationReason(Enum):

@@ -18,6 +18,8 @@ from family_culture_bot.application.find_family_search_profile import (
     FamilyProfileSummary,
 )
 from family_culture_bot.application.send_weekly_recommendations import MessageSender
+from family_culture_bot.domain.activity_question import normalize_question_text
+from family_culture_bot.domain.question_age import mentions_age
 
 __all__ = ["ChatAnswerKind"]
 
@@ -36,6 +38,7 @@ class InterpretedActivityQuestion:
     end_date: date
     area: str | None = field(default=None, repr=False)
     point: tuple[float, float] | None = field(default=None, repr=False)
+    age_years: int | None = field(default=None, repr=False)
 
 
 @dataclass(frozen=True, slots=True)
@@ -76,6 +79,19 @@ class QueryInterpreterError(RuntimeError):
 
 
 _FALLBACK_TOPICS = frozenset({ClarificationTopic.AREA, ClarificationTopic.DATE})
+
+
+def _needs_ai(
+    question: str, interpreted: InterpretedActivityQuestion | ClarificationRequest
+) -> bool:
+    """La IA ayuda si el local no entiende zona o fecha, o no sabe leer la edad."""
+    if isinstance(interpreted, ClarificationRequest):
+        return interpreted.topic in _FALLBACK_TOPICS
+    return interpreted.age_years is None and mentions_age(
+        normalize_question_text(question).split()
+    )
+
+
 _KIND_BY_TOPIC = {
     ClarificationTopic.AREA: ChatAnswerKind.AREA_CLARIFICATION,
     ClarificationTopic.DATE: ChatAnswerKind.DATE_CLARIFICATION,
@@ -99,16 +115,17 @@ def answer_activity_question(
     )
     ai_interpreted = False
     ai_unavailable = False
-    if (
-        fallback_interpreter is not None
-        and isinstance(interpreted, ClarificationRequest)
-        and interpreted.topic in _FALLBACK_TOPICS
-    ):
+    if fallback_interpreter is not None and _needs_ai(question, interpreted):
         try:
-            interpreted = fallback_interpreter.interpret_activity_question(
+            by_ai = fallback_interpreter.interpret_activity_question(
                 question, today=today, home_area=profile.home_area
             )
-            ai_interpreted = True
+            # Si el local ya tenía respuesta, una aclaración de la IA no la pisa.
+            if isinstance(interpreted, ClarificationRequest) or not isinstance(
+                by_ai, ClarificationRequest
+            ):
+                interpreted = by_ai
+                ai_interpreted = True
         except QueryInterpreterError as error:
             failure = error.failure.value if error.failure is not None else "unknown"
             _LOGGER.warning("event=query_interpreter_failed failure=%s", failure)
@@ -145,7 +162,11 @@ def answer_activity_question(
                 near=interpreted.point,
                 start_date=start_date,
                 end_date=end_date,
-                age_bands=profile.child_age_bands,
+                # La edad escrita en la pregunta sustituye a la del perfil.
+                age_years=interpreted.age_years,
+                age_bands=()
+                if interpreted.age_years is not None
+                else profile.child_age_bands,
                 home_area=None if names_place else profile.home_area,
                 nearby_areas=() if names_place else profile.nearby_areas,
             ),

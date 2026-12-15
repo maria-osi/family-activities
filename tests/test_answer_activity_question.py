@@ -748,3 +748,64 @@ def test_a_named_place_searches_by_walking_distance_not_district(
     assert filters.near == (40.4203, -3.7058)
     assert filters.areas == ()
     assert (filters.home_area, filters.nearby_areas) == (None, ())
+
+
+class _Interpreter:
+    def __init__(self, result) -> None:
+        self.result = result
+        self.calls = 0
+
+    def interpret_activity_question(self, question, *, today, home_area):
+        self.calls += 1
+        if isinstance(self.result, Exception):
+            raise self.result
+        return self.result
+
+
+def _ask_with(local, fallback, monkeypatch):
+    captured = {}
+
+    def fake_find(source, filters, *, reference_date):
+        captured["filters"] = filters
+        return ActivitySearchResult((), 0)
+
+    monkeypatch.setattr(use_case, "find_cultural_activities", fake_find)
+    use_case.answer_activity_question(
+        "algo para niños de diez años",
+        chat_id=CHAT_ID,
+        interpreter=local,
+        source=Source(ActivitySearchResult((), 0)),
+        sender=Sender(),
+        profile=PROFILE,
+        today=MONDAY,
+        fallback_interpreter=fallback,
+    )
+    return captured["filters"]
+
+
+def test_the_age_in_the_question_replaces_the_profile_bands(monkeypatch) -> None:
+    local = _Interpreter(InterpretedActivityQuestion(THURSDAY, THURSDAY, age_years=10))
+
+    filters = _ask_with(local, None, monkeypatch)
+
+    assert (filters.age_years, filters.age_bands) == (10, ())
+
+
+def test_an_unreadable_age_goes_to_the_ai(monkeypatch) -> None:
+    local = _Interpreter(InterpretedActivityQuestion(THURSDAY, THURSDAY))
+    ai = _Interpreter(InterpretedActivityQuestion(THURSDAY, THURSDAY, age_years=10))
+
+    filters = _ask_with(local, ai, monkeypatch)
+
+    assert ai.calls == 1
+    assert filters.age_years == 10
+
+
+def test_when_the_ai_fails_the_local_answer_stays(monkeypatch) -> None:
+    local = _Interpreter(InterpretedActivityQuestion(THURSDAY, THURSDAY))
+    ai = _Interpreter(QueryInterpreterError(failure=QueryInterpreterFailure.TIMEOUT))
+
+    filters = _ask_with(local, ai, monkeypatch)
+
+    assert ai.calls == 1
+    assert filters.age_years is None and filters.age_bands == ((3, 5),)

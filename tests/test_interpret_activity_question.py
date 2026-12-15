@@ -682,3 +682,36 @@ def test_ai_coordinates_outside_madrid_are_ignored() -> None:
     )
 
     assert isinstance(result, QuestionClarification)
+
+
+@pytest.mark.parametrize(
+    ("question", "age"),
+    [
+        ("hay algo para niños de 10 años en palacio esta semana", 10),
+        ("planes para mi hijo de diez años hoy", 10),
+        ("algo para un niño de 1 año mañana", 1),
+        ("planes hoy", None),
+        ("planes para niños de 30 años hoy", None),
+    ],
+)
+def test_local_interpreter_reads_the_age_from_the_question(question, age) -> None:
+    result = interpret_activity_question(
+        question, today=date(2026, 12, 15), area_map=AreaMap({"Centro": ("Palacio",)})
+    )
+
+    assert isinstance(result, ActivityQuestion)
+    assert result.age_years == age
+
+
+def test_ai_age_outside_the_child_range_is_ignored() -> None:
+    result = interpret_activity_question_phrases(
+        "hoy",
+        area_phrase=None,
+        date_phrase="hoy",
+        today=date(2026, 12, 15),
+        area_map=AreaMap({"Centro": ("Sol",)}),
+        age_years=40,
+    )
+
+    assert isinstance(result, ActivityQuestion)
+    assert result.age_years is None

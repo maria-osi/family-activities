@@ -33,6 +33,7 @@ def map_activity_question_result(
             end_date=result.end_date,
             area=result.district,
             point=result.point,
+            age_years=result.age_years,
         )
     return ClarificationRequest(topic=_TOPIC_BY_REASON[result.reason])
 
