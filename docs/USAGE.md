@@ -45,6 +45,24 @@ perfil solo en esa pregunta. Si la pregunta menciona años pero el local no sabe
 leerlos, y la familia tiene IA activa, se consulta a la IA; si falla, se conserva
 la respuesta local con las franjas del perfil.
 
+### Modo libre
+
+Cuando ni el intérprete local ni la IA sacan una zona o una fecha, y la familia
+tiene IA activa, el bot no pide aclaración: la IA lee la pregunta entera y
+contesta en texto libre, por ejemplo «algo tranquilo para un día de lluvia».
+- El bot busca en la agenda municipal los próximos 14 días, filtra por las
+  franjas de edad del perfil, reparte el cupo entre los días y pasa a la IA unas
+  40 fichas con un identificador corto. La IA recibe la pregunta y esas fichas
+  públicas; no recibe el perfil, la edad guardada ni el `chat_id`.
+- La IA solo puede recomendar fichas de esa lista. El bot descarta los
+  identificadores que no existan y enseña debajo del texto, como en cualquier
+  respuesta, las fichas reales (hasta 5) con su enlace y el botón «Añadir».
+- La respuesta lleva el aviso de que la ha generado un modelo de IA.
+- Si la agenda no tiene fichas para esos días no se llama a la IA. Si la IA
+  falla, el bot responde con la aclaración de siempre.
+- Cada pregunta se contesta sola: el bot no guarda las preguntas ni recuerda
+  el contexto de la conversación.
+
 Si la configuración está incompleta, la clave no puede descifrarse o el proveedor
 rechaza o no puede procesar la petición, se usa el intérprete local y el bot
 recomienda revisar `/clave` cuando corresponde. El bot no guarda el texto de las

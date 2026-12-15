@@ -27,6 +27,12 @@ AI_INTERPRETATION_NOTICE = (
 )
 
 
+AI_FREE_ANSWER_NOTICE = (
+    "🤖 Respuesta de un modelo de IA con actividades de las agendas municipales. "
+    "Comprueba los detalles en el enlace."
+)
+
+
 class ChatAnswerKind(Enum):
     ACTIVITIES = "ACTIVITIES"
     NO_MATCHES = "NO_MATCHES"
@@ -35,6 +41,7 @@ class ChatAnswerKind(Enum):
     AREA_CLARIFICATION = "AREA_CLARIFICATION"
     DATE_CLARIFICATION = "DATE_CLARIFICATION"
     HOME_AREA_CLARIFICATION = "HOME_AREA_CLARIFICATION"
+    FREE_ANSWER = "FREE_ANSWER"
 
 
 class ChatGuide(Enum):
@@ -148,6 +155,21 @@ def compose_activity_answer(
         activities,
         notice=notice,
         numbered=True,
+    )
+    return RichMessage(
+        message.spans, compose_add_to_plan_buttons(included), PLAN_BUTTONS_PER_ROW
+    )
+
+
+def compose_free_answer(
+    text: str, activities: tuple[CulturalActivitySummary, ...]
+) -> RichMessage:
+    """Texto libre de la IA y, debajo, las fichas reales que recomienda."""
+    notice = (TextSpan("\n\n" + AI_FREE_ANSWER_NOTICE),)
+    if not activities:
+        return RichMessage((TextSpan(text),) + notice)
+    message, included = format_activity_cards(
+        (TextSpan(text),), activities, notice=notice, numbered=True
     )
     return RichMessage(
         message.spans, compose_add_to_plan_buttons(included), PLAN_BUTTONS_PER_ROW

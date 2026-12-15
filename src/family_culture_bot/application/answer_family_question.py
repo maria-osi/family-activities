@@ -1,6 +1,11 @@
 import logging
 from datetime import date
 
+from family_culture_bot.application.advise_activity_question import (
+    ActivityAdvice,
+    ActivityAdvisor,
+    AdvisorCandidate,
+)
 from family_culture_bot.application.answer_activity_question import (
     ChatAnswerKind,
     ClarificationRequest,
@@ -51,6 +56,24 @@ class _KeyWatchingInterpreter:
                 self.key_rejected = True
             raise
 
+    def advise_activity_question(
+        self,
+        question: str,
+        *,
+        today: date,
+        candidates: tuple[AdvisorCandidate, ...],
+    ) -> ActivityAdvice:
+        if not isinstance(self._inner, ActivityAdvisor):
+            raise QueryInterpreterError(failure=QueryInterpreterFailure.INVALID_SHAPE)
+        try:
+            return self._inner.advise_activity_question(
+                question, today=today, candidates=candidates
+            )
+        except QueryInterpreterError as error:
+            if error.failure is QueryInterpreterFailure.REJECTED_KEY:
+                self.key_rejected = True
+            raise
+
 
 def answer_family_question(
     chat_id: int,
@@ -94,6 +117,7 @@ def answer_family_question(
         chat_id=chat_id,
         interpreter=interpreter_factory.create_query_interpreter(None),
         fallback_interpreter=fallback,
+        advisor=fallback,
         source=source,
         sender=sender,
         profile=find_family_search_profile(account, profile_defaults),

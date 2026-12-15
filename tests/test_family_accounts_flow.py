@@ -3,6 +3,7 @@ import hashlib
 import json
 import logging
 import sqlite3
+from dataclasses import replace
 from datetime import date, datetime, time
 from importlib import resources
 
@@ -10,8 +11,13 @@ import pytest
 
 from family_culture_bot.application.accept_data_consent import accept_data_consent
 from family_culture_bot.application.accept_groq_consent import accept_groq_consent
+from family_culture_bot.application.advise_activity_question import ActivityAdvice
 from family_culture_bot.application.answer_activity_question import (
+    ClarificationRequest,
+    ClarificationTopic,
     InterpretedActivityQuestion,
+    QueryInterpreterError,
+    QueryInterpreterFailure,
 )
 from family_culture_bot.application.answer_family_question import answer_family_question
 from family_culture_bot.application.block_family_data import block_family_data
@@ -821,3 +827,70 @@ def test_delivery_log_is_kept_per_family(accounts):
     assert log.find_confirmed_delivery(OTHER, TODAY) is False
     assert log.find_delivered_fingerprints(OTHER) == frozenset()
     assert [chat for chat, _ in sender.sent] == [CHAT]
+
+
+class AgedSource:
+    def find_cultural_activities(self) -> ActivitySearchResult:
+        (card,) = Source().find_cultural_activities().activities
+        return ActivitySearchResult(
+            (replace(card, min_age_years=0, max_age_years=17),), 0
+        )
+
+
+class FreeModeInterpreter:
+    def __init__(self, advice) -> None:
+        self.advice = advice
+
+    def interpret_activity_question(self, question, *, today, home_area):
+        return ClarificationRequest(ClarificationTopic.DATE)
+
+    def advise_activity_question(self, question, *, today, candidates):
+        if isinstance(self.advice, BaseException):
+            raise self.advice
+        return self.advice
+
+
+class FreeModeFactory:
+    def __init__(self, advice) -> None:
+        self.advice = advice
+
+    def create_query_interpreter(self, provider, llm_key=None):
+        if llm_key is None:
+            return FreeModeInterpreter(None)
+        return FreeModeInterpreter(self.advice)
+
+
+def _ask_free(accounts, cipher, advice):
+    sender = Sender()
+    register(accounts, sender)
+    save_key(accounts, cipher, sender)
+    sender = Sender()
+    answer_family_question(
+        CHAT,
+        "algo tranquilo para un día de lluvia",
+        accounts=accounts,
+        cipher=cipher,
+        interpreter_factory=FreeModeFactory(advice),
+        source=AgedSource(),
+        sender=sender,
+        profile_defaults=DEFAULTS,
+        today=TODAY,
+    )
+    return sender
+
+
+def test_free_mode_reaches_the_family_provider(accounts, cipher):
+    sender = _ask_free(accounts, cipher, ActivityAdvice("Prueba el taller.", ("A1",)))
+
+    assert "Prueba el taller." in sender.texts()
+    assert "Taller ficticio" in sender.texts()
+
+
+def test_a_rejected_key_in_free_mode_warns_about_the_key(accounts, cipher):
+    sender = _ask_free(
+        accounts,
+        cipher,
+        QueryInterpreterError(failure=QueryInterpreterFailure.REJECTED_KEY),
+    )
+
+    assert "/clave" in sender.texts()

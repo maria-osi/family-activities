@@ -9,8 +9,6 @@ from family_culture_bot.application.llm_usage_recorder import LlmUsageRecorder
 from family_culture_bot.domain.activity_question import AreaMap
 from family_culture_bot.domain.llm_provider import LlmProvider
 from family_culture_bot.infrastructure.interpreter.http_query_interpreter import (
-    JSON_SCHEMA,
-    MAX_OUTPUT_TOKENS,
     TIMEOUT_SECONDS,
     Connection,
     HttpQueryInterpreter,
@@ -28,16 +26,22 @@ def _open_gemini_connection() -> Connection:
     return HTTPSConnection(_HOST, timeout=TIMEOUT_SECONDS)  # type: ignore[return-value]
 
 
-def _payload(model: str, instructions: str, question: str) -> dict[str, object]:
+def _payload(
+    model: str,
+    instructions: str,
+    question: str,
+    schema: dict[str, object],
+    max_tokens: int,
+) -> dict[str, object]:
     del model
     return {
         "systemInstruction": {"parts": [{"text": instructions}]},
         "contents": [{"role": "user", "parts": [{"text": question}]}],
         "generationConfig": {
             "temperature": 0,
-            "maxOutputTokens": MAX_OUTPUT_TOKENS,
+            "maxOutputTokens": max_tokens,
             "responseMimeType": "application/json",
-            "responseSchema": JSON_SCHEMA,
+            "responseSchema": schema,
         },
     }
 

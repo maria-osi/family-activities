@@ -7,7 +7,6 @@ from family_culture_bot.application.llm_usage_recorder import LlmUsageRecorder
 from family_culture_bot.domain.activity_question import AreaMap
 from family_culture_bot.domain.llm_provider import LlmProvider
 from family_culture_bot.infrastructure.interpreter.http_query_interpreter import (
-    MAX_OUTPUT_TOKENS,
     TIMEOUT_SECONDS,
     Connection,
     HttpQueryInterpreter,
@@ -26,10 +25,17 @@ def _open_claude_connection() -> Connection:
     return HTTPSConnection(_HOST, timeout=TIMEOUT_SECONDS)  # type: ignore[return-value]
 
 
-def _payload(model: str, instructions: str, question: str) -> dict[str, object]:
+def _payload(
+    model: str,
+    instructions: str,
+    question: str,
+    schema: dict[str, object],
+    max_tokens: int,
+) -> dict[str, object]:
+    del schema
     return {
         "model": model,
-        "max_tokens": MAX_OUTPUT_TOKENS,
+        "max_tokens": max_tokens,
         "system": instructions,
         "messages": [{"role": "user", "content": question}],
         "temperature": 0,

@@ -87,7 +87,8 @@ menor, o el menor pudiera usar el bot, esta conclusión se revisa antes.
   recibe respuestas.
 - **Groq, OpenAI, Anthropic o Google:** el proveedor que elija la familia actúa
   bajo su cuenta comercial, DPA y clave; recibe solo el texto de una pregunta
-  ambigua. El bot no admite una clave si la persona no confirma esas condiciones.
+  ambigua y, en el modo libre, una lista de unas 40 actividades públicas de la
+  agenda municipal, sin datos del perfil. El bot no admite una clave si la persona no confirma esas condiciones.
 - **Langfuse:** servicio opcional de la titular para medir el consumo de IA.
   Recibe únicamente metadatos técnicos sin identificadores de familia. Se
   activa con `LANGFUSE_*` y, sin esas variables, no se envía nada.
