@@ -315,3 +315,16 @@ def test_answers_without_ai_have_no_notice(kind: ChatAnswerKind) -> None:
     assert AI_INTERPRETATION_NOTICE not in text
     assert AI_INTERPRETATION_NOTICE not in activity_text(ACTIVITY)
     assert AI_INTERPRETATION_NOTICE not in activity_text(ACTIVITY, partial_failure=True)
+
+
+def test_help_lists_every_command_the_bot_handles() -> None:
+    import re
+    from pathlib import Path
+
+    import family_culture_bot.presentation.telegram.telegram_updates as updates
+
+    handled = set(re.findall(r'"(/[a-z]+)"', Path(updates.__file__).read_text()))
+    text = compose_chat_guide(ChatGuide.HELP).plain_text
+
+    assert handled >= {"/borrar", "/clave", "/configuracion", "/agenda"}
+    assert {command for command in handled if command not in text} == set()
