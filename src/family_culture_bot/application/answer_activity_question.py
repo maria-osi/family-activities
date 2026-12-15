@@ -4,6 +4,10 @@ from datetime import date
 from enum import Enum
 from typing import Protocol
 
+from family_culture_bot.application.advise_activity_question import (
+    ActivityAdvisor,
+    answer_free_question,
+)
 from family_culture_bot.application.compose_chat_answer import (
     ChatAnswerKind,
     compose_activity_answer,
@@ -109,6 +113,7 @@ def answer_activity_question(
     profile: FamilyProfileSummary,
     today: date,
     fallback_interpreter: QueryInterpreter | None = None,
+    advisor: ActivityAdvisor | None = None,
 ) -> ChatAnswerKind:
     interpreted = interpreter.interpret_activity_question(
         question, today=today, home_area=profile.home_area
@@ -130,6 +135,28 @@ def answer_activity_question(
             failure = error.failure.value if error.failure is not None else "unknown"
             _LOGGER.warning("event=query_interpreter_failed failure=%s", failure)
             # Con la clave rechazada ya sale el aviso propio de la clave.
+            ai_unavailable = error.failure is not QueryInterpreterFailure.REJECTED_KEY
+    if (
+        advisor is not None
+        and ai_interpreted
+        and isinstance(interpreted, ClarificationRequest)
+        and interpreted.topic in _FALLBACK_TOPICS
+    ):
+        # Ni el local ni la IA sacan zona y fecha: la IA lee la pregunta entera.
+        try:
+            return answer_free_question(
+                question,
+                chat_id=chat_id,
+                advisor=advisor,
+                source=source,
+                sender=sender,
+                profile=profile,
+                today=today,
+            )
+        except QueryInterpreterError as error:
+            failure = error.failure.value if error.failure is not None else "unknown"
+            _LOGGER.warning("event=free_answer_failed failure=%s", failure)
+            ai_interpreted = False
             ai_unavailable = error.failure is not QueryInterpreterFailure.REJECTED_KEY
     if isinstance(interpreted, ClarificationRequest):
         kind = _KIND_BY_TOPIC[interpreted.topic]

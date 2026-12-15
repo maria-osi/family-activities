@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from family_culture_bot.application import answer_activity_question as use_case
+from family_culture_bot.application.advise_activity_question import ActivityAdvice
 from family_culture_bot.application.answer_activity_question import (
     ChatAnswerKind,
     ClarificationRequest,
@@ -288,6 +289,7 @@ def test_answer_ignores_delivery_log(
         "profile",
         "today",
         "fallback_interpreter",
+        "advisor",
     }
     assert kind is ChatAnswerKind.ACTIVITIES
     assert "Repetida" in sender.messages[0].plain_text
@@ -809,3 +811,117 @@ def test_when_the_ai_fails_the_local_answer_stays(monkeypatch) -> None:
 
     assert ai.calls == 1
     assert filters.age_years is None and filters.age_bands == ((3, 5),)
+
+
+class Advisor:
+    def __init__(self, result) -> None:
+        self.result = result
+        self.calls: list[tuple[str, tuple]] = []
+
+    def advise_activity_question(self, question, *, today, candidates):
+        self.calls.append((question, candidates))
+        if isinstance(self.result, BaseException):
+            raise self.result
+        return self.result
+
+
+def _free(ai_result, advisor, source=None, local=None):
+    sender = Sender()
+    kind = answer_activity_question(
+        "algo tranquilo para un día de lluvia",
+        chat_id=CHAT_ID,
+        interpreter=Interpreter(local or ClarificationRequest(ClarificationTopic.DATE)),
+        fallback_interpreter=Interpreter(ai_result),
+        advisor=advisor,
+        source=source
+        or Source(ActivitySearchResult((card("Cuentacuentos", HOME),), 0)),
+        sender=sender,
+        profile=PROFILE,
+        today=MONDAY,
+    )
+    return kind, sender
+
+
+def test_free_mode_answers_when_neither_interpreter_gets_the_date() -> None:
+    advisor = Advisor(ActivityAdvice("Te recomiendo el cuentacuentos.", ("A1",)))
+
+    kind, sender = _free(ClarificationRequest(ClarificationTopic.DATE), advisor)
+
+    assert kind is ChatAnswerKind.FREE_ANSWER
+    (message,) = sender.messages
+    assert message.plain_text.startswith("Te recomiendo el cuentacuentos.")
+    assert "Cuentacuentos" in message.plain_text
+    assert [button.text for button in message.buttons] == ["➕ Añadir 1"]
+    (question, candidates) = advisor.calls[0]
+    assert question == "algo tranquilo para un día de lluvia"
+    assert [candidate.id for candidate in candidates] == ["A1"]
+
+
+def test_free_mode_drops_ids_the_ai_invented() -> None:
+    advisor = Advisor(ActivityAdvice("Mira esto.", ("A9", "A1", "A1")))
+
+    _, sender = _free(ClarificationRequest(ClarificationTopic.DATE), advisor)
+
+    (message,) = sender.messages
+    assert message.plain_text.count("Cuentacuentos") == 1
+    assert len(message.buttons) == 1
+
+
+def test_free_mode_without_recommendations_sends_only_the_text() -> None:
+    advisor = Advisor(ActivityAdvice("Nada encaja, prueba otro día.", ()))
+
+    _, sender = _free(ClarificationRequest(ClarificationTopic.DATE), advisor)
+
+    (message,) = sender.messages
+    assert message.buttons == ()
+    assert "Nada encaja" in message.plain_text
+
+
+def test_free_mode_is_skipped_when_the_ai_already_understood() -> None:
+    advisor = Advisor(ActivityAdvice("no debería llamarse", ()))
+
+    kind, _ = _free(InterpretedActivityQuestion(THURSDAY, THURSDAY), advisor)
+
+    assert kind is ChatAnswerKind.ACTIVITIES
+    assert advisor.calls == []
+
+
+def test_free_mode_skips_the_ai_when_the_agenda_has_nothing() -> None:
+    advisor = Advisor(ActivityAdvice("no debería llamarse", ()))
+
+    kind, _ = _free(
+        ClarificationRequest(ClarificationTopic.DATE),
+        advisor,
+        source=Source(ActivitySearchResult((), 0)),
+    )
+
+    assert kind is ChatAnswerKind.EMPTY_AGENDA
+    assert advisor.calls == []
+
+
+def test_free_mode_failure_falls_back_to_the_clarification() -> None:
+    advisor = Advisor(QueryInterpreterError(failure=QueryInterpreterFailure.TIMEOUT))
+
+    kind, sender = _free(ClarificationRequest(ClarificationTopic.DATE), advisor)
+
+    assert kind is ChatAnswerKind.DATE_CLARIFICATION
+    assert "La IA no ha respondido" in sender.messages[0].plain_text
+
+
+def test_free_mode_spreads_the_candidates_across_days() -> None:
+    cards = tuple(
+        card(f"Dia{day}-{number}", HOME, date(2026, 12, 10 + day))
+        for day in range(1, 4)
+        for number in range(30)
+    )
+    advisor = Advisor(ActivityAdvice("Ok", ()))
+
+    _free(
+        ClarificationRequest(ClarificationTopic.DATE),
+        advisor,
+        source=Source(ActivitySearchResult(cards, 0)),
+    )
+
+    candidates = advisor.calls[0][1]
+    assert len(candidates) == 40
+    assert len({candidate.activity.start_date for candidate in candidates}) == 3

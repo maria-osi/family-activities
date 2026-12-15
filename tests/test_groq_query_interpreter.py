@@ -358,7 +358,7 @@ def test_response_over_64_kib_is_truncated_and_fails() -> None:
         interpret(network)
 
     assert network.attempts == 1
-    assert network.connections[0].response.limits == [64 * 1024]
+    assert network.connections[0].response.limits == [64 * 1024 + 1]
 
 
 def test_long_question_opens_no_connection() -> None:

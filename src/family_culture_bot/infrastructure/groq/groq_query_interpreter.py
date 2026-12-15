@@ -1,265 +1,103 @@
 import json
 import time
 from collections.abc import Callable
-from datetime import date
-from http import HTTPStatus
-from http.client import HTTPException, HTTPSConnection
-from typing import Any, Protocol
+from http.client import HTTPSConnection
 
-from family_culture_bot.application.answer_activity_question import (
-    ClarificationRequest,
-    InterpretedActivityQuestion,
-    QueryInterpreterError,
-    QueryInterpreterFailure,
-)
 from family_culture_bot.application.llm_usage_recorder import LlmUsageRecorder
 from family_culture_bot.domain.activity_question import AreaMap
-from family_culture_bot.domain.interpret_activity_question import (
-    interpret_activity_question_phrases,
-)
 from family_culture_bot.domain.llm_provider import LlmProvider
 from family_culture_bot.infrastructure.interpreter.http_query_interpreter import (
-    JSON_SCHEMA,
-    build_instructions,
-    normalize_fields,
+    TIMEOUT_SECONDS,
+    Connection,
+    HttpQueryInterpreter,
 )
 from family_culture_bot.infrastructure.interpreter.llm_usage_reporter import (
     LlmUsageReporter,
     read_token_counts,
-)
-from family_culture_bot.infrastructure.interpreter.local_query_interpreter import (
-    map_activity_question_result,
 )
 
 DEFAULT_GROQ_MODEL = "openai/gpt-oss-20b"
 
 _HOST = "api.groq.com"
 _PATH = "/openai/v1/chat/completions"
-_TIMEOUT_SECONDS = 10
-_MAX_RESPONSE_BYTES = 64 * 1024
-_MAX_ATTEMPTS = 2
-_MAX_QUESTION_CHARS = 300
-# gpt-oss razona antes de responder y esos tokens cuentan en el tope: con 200 el
-# JSON podría cortarse. 512 sigue siendo unas 17 veces la respuesta esperada.
-_MAX_COMPLETION_TOKENS = 512
-# Con esfuerzo por defecto, gpt-oss gasta casi los 512 tokens razonando y Groq
-# responde 400 json_validate_failed. Otros modelos no aceptan el parámetro.
+# gpt-oss razona antes de responder y esos tokens cuentan en el tope. Con esfuerzo
+# por defecto gasta casi todos y Groq responde 400 json_validate_failed. Otros
+# modelos no aceptan el parámetro.
 _REASONING_MODEL_PREFIX = "openai/gpt-oss"
 _REASONING_EFFORT = "low"
 
-_RESPONSE_FORMAT: dict[str, object] = {
-    "type": "json_schema",
-    "json_schema": {
-        "name": "activity_question_phrases",
-        "strict": True,
-        "schema": JSON_SCHEMA,
-    },
-}
+
+def _open_groq_connection() -> Connection:
+    return HTTPSConnection(_HOST, timeout=TIMEOUT_SECONDS)  # type: ignore[return-value]
 
 
-class _Response(Protocol):
-    status: int
-
-    def read(self, amt: int | None = None) -> bytes: ...
-
-    def getheader(self, name: str, default: str | None = None) -> str | None: ...
-
-
-class _Connection(Protocol):
-    def request(
-        self, method: str, url: str, body: bytes, headers: dict[str, str]
-    ) -> None: ...
-
-    def getresponse(self) -> _Response: ...
-
-    def close(self) -> None: ...
-
-
-def _open_groq_connection() -> _Connection:
-    return HTTPSConnection(_HOST, timeout=_TIMEOUT_SECONDS)  # type: ignore[return-value]
-
-
-class _RetryableError(Exception):
-    def __init__(self, failure: QueryInterpreterFailure, status: int | None = None):
-        super().__init__()
-        self.failure = failure
-        self.status = status
-
-
-class _FatalError(Exception):
-    def __init__(
-        self,
-        failure: QueryInterpreterFailure,
-        *,
-        status: int | None = None,
-        retry_after: int | None = None,
-    ) -> None:
-        super().__init__()
-        self.failure = failure
-        self.status = status
-        self.retry_after = retry_after
+def _payload(
+    model: str,
+    instructions: str,
+    question: str,
+    schema: dict[str, object],
+    max_tokens: int,
+) -> dict[str, object]:
+    payload: dict[str, object] = {
+        "model": model,
+        "messages": [
+            {"role": "system", "content": instructions},
+            {"role": "user", "content": question},
+        ],
+        "response_format": {
+            "type": "json_schema",
+            "json_schema": {
+                "name": "activity_question",
+                "strict": True,
+                "schema": schema,
+            },
+        },
+        "temperature": 0,
+        "max_completion_tokens": max_tokens,
+    }
+    if model.startswith(_REASONING_MODEL_PREFIX):
+        payload["reasoning_effort"] = _REASONING_EFFORT
+    return payload
 
 
-class GroqQueryInterpreter:
+def _parse(raw: bytes) -> object:
+    return json.loads(raw)["choices"][0]["message"]["content"]
+
+
+def _headers(api_key: str) -> dict[str, str]:
+    return {
+        "Authorization": f"Bearer {api_key}",
+        "Content-Type": "application/json",
+    }
+
+
+class GroqQueryInterpreter(HttpQueryInterpreter):
     def __init__(
         self,
         api_key: str,
         model: str,
         area_map: AreaMap,
         *,
-        connection_factory: Callable[[], _Connection] = _open_groq_connection,
+        connection_factory: Callable[[], Connection] = _open_groq_connection,
         usage_recorder: LlmUsageRecorder | None = None,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
-        if not isinstance(api_key, str) or not api_key.strip():
-            raise ValueError("Falta la clave de Groq.")
-        if not isinstance(model, str) or not model.strip():
-            raise ValueError("Falta el modelo de Groq.")
-        self._api_key = api_key.strip()
-        self._model = model.strip()
-        self._area_map = area_map
-        self._instructions = build_instructions(area_map.find_district_names())
-        self._connection_factory = connection_factory
-        self._usage_reporter = LlmUsageReporter(
-            LlmProvider.GROQ,
-            usage_recorder,
-            lambda raw: read_token_counts(
-                raw, "usage", "prompt_tokens", "completion_tokens"
+        super().__init__(
+            api_key,
+            model,
+            area_map,
+            connection_factory=connection_factory,
+            usage_reporter=LlmUsageReporter(
+                LlmProvider.GROQ,
+                usage_recorder,
+                lambda raw: read_token_counts(
+                    raw, "usage", "prompt_tokens", "completion_tokens"
+                ),
+                clock=clock,
             ),
-            clock=clock,
+            path=_PATH,
+            build_payload=_payload,
+            parse_content=_parse,
+            headers=_headers,
+            chain_cause=False,
         )
-
-    def interpret_activity_question(
-        self, question: str, *, today: date, home_area: str | None = None
-    ) -> InterpretedActivityQuestion | ClarificationRequest:
-        text = question.strip()
-        if len(text) > _MAX_QUESTION_CHARS:
-            raise QueryInterpreterError(
-                failure=QueryInterpreterFailure.QUESTION_TOO_LONG
-            )
-        payload: dict[str, object] = {
-            "model": self._model,
-            "messages": [
-                {"role": "system", "content": self._instructions},
-                {"role": "user", "content": text},
-            ],
-            "response_format": _RESPONSE_FORMAT,
-            "temperature": 0,
-            "max_completion_tokens": _MAX_COMPLETION_TOKENS,
-        }
-        if self._model.startswith(_REASONING_MODEL_PREFIX):
-            payload["reasoning_effort"] = _REASONING_EFFORT
-        body = json.dumps(payload).encode("utf-8")
-        fields = self._request_fields(body)
-        result = interpret_activity_question_phrases(
-            text,
-            area_phrase=fields["area"],
-            date_phrase=fields["date_phrase"],
-            latitude=fields["latitude"],
-            longitude=fields["longitude"],
-            age_years=fields["age"],
-            today=today,
-            area_map=self._area_map,
-            home_area=home_area,
-        )
-        return map_activity_question_result(result)
-
-    def _request_fields(self, body: bytes) -> dict[str, Any]:
-        retryable: _RetryableError | None = None
-        for _ in range(_MAX_ATTEMPTS):
-            try:
-                return self._post(body)
-            except _RetryableError as error:
-                retryable = error
-            except _FatalError as error:
-                raise QueryInterpreterError(
-                    cause=error.__cause__,
-                    failure=error.failure,
-                    status=error.status,
-                    retry_after=error.retry_after,
-                ) from None
-        assert retryable is not None
-        raise QueryInterpreterError(
-            cause=retryable.__cause__,
-            failure=retryable.failure,
-            status=retryable.status,
-        ) from None
-
-    def _post(self, body: bytes) -> dict[str, Any]:
-        started = self._usage_reporter.start()
-        received: list[bytes] = []
-        try:
-            fields = self._exchange(body, received)
-        except (_RetryableError, _FatalError) as error:
-            self._report(started, received, error.failure)
-            raise
-        self._report(started, received, None)
-        return fields
-
-    def _report(
-        self,
-        started: float,
-        received: list[bytes],
-        failure: QueryInterpreterFailure | None,
-    ) -> None:
-        self._usage_reporter.report(
-            self._model, started, received[0] if received else None, failure
-        )
-
-    def _exchange(self, body: bytes, received: list[bytes]) -> dict[str, Any]:
-        headers = {
-            "Authorization": f"Bearer {self._api_key}",
-            "Content-Type": "application/json",
-        }
-        connection = None
-        try:
-            connection = self._connection_factory()
-            connection.request("POST", _PATH, body, headers)
-            response = connection.getresponse()
-            status = response.status
-            retry_after = (
-                _parse_retry_after(response.getheader("retry-after"))
-                if status == HTTPStatus.TOO_MANY_REQUESTS
-                else None
-            )
-            raw = response.read(_MAX_RESPONSE_BYTES)
-        except TimeoutError as error:
-            raise _RetryableError(QueryInterpreterFailure.TIMEOUT) from error
-        except (OSError, HTTPException) as error:
-            raise _RetryableError(QueryInterpreterFailure.NETWORK) from error
-        finally:
-            if connection is not None:
-                try:
-                    connection.close()
-                except (OSError, HTTPException):
-                    pass
-        received.append(raw)
-        if status == HTTPStatus.TOO_MANY_REQUESTS:
-            raise _FatalError(QueryInterpreterFailure.QUOTA, retry_after=retry_after)
-        if status in (HTTPStatus.UNAUTHORIZED, HTTPStatus.FORBIDDEN):
-            raise _FatalError(QueryInterpreterFailure.REJECTED_KEY)
-        if status >= HTTPStatus.INTERNAL_SERVER_ERROR:
-            raise _RetryableError(QueryInterpreterFailure.HTTP_STATUS, status)
-        if status != HTTPStatus.OK:
-            raise _FatalError(QueryInterpreterFailure.HTTP_STATUS, status=status)
-        try:
-            return _parse_fields(raw)
-        except ValueError as error:
-            raise _FatalError(QueryInterpreterFailure.INVALID_SHAPE) from error
-
-
-def _parse_retry_after(value: str | None) -> int | None:
-    if value is None:
-        return None
-    text = value.strip()
-    if not text.isascii() or not text.isdigit():
-        return None
-    return int(text)
-
-
-def _parse_fields(raw: bytes) -> dict[str, Any]:
-    try:
-        content = json.loads(raw)["choices"][0]["message"]["content"]
-    except (TypeError, KeyError, IndexError, UnicodeDecodeError, json.JSONDecodeError):
-        raise ValueError("Respuesta con forma inválida.") from None
-    return normalize_fields(content)
