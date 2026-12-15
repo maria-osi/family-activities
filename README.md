@@ -58,7 +58,6 @@ puede preguntar en lenguaje natural y recibe el resumen semanal cada viernes.
 
 Comandos principales:
 
-- `/privacidad`: muestra la información completa y los datos guardados.
 - `/configuracion`: muestra distrito, edades y proveedor, y permite cambiarlos.
 - `/agenda`: muestra las actividades guardadas y permite quitarlas o vaciar la lista.
 - `/perfil`: sustituye distrito y franja de edad.

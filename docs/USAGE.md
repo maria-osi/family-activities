@@ -72,9 +72,8 @@ sin arrancar el bot.
 - `/configuracion`: muestra el distrito, las franjas de edad, el proveedor y el
   estado de la clave. Incluye botones para cambiar distrito o edades y para
   cambiar de proveedor de IA o volver al modo local.
-- `/privacidad`: texto completo, perfil, estado, fechas y versiones de
-  consentimiento, proveedor, presencia de clave y número de viernes registrados.
-  Nunca muestra la clave.
+- La información de IA y privacidad está en la descripción del perfil del bot,
+  no en un comando. Para ver tus datos usa `/exportar`, que nunca incluye la clave.
 - `/perfil`: vuelve a pedir distrito y franja; los valores anteriores quedan
   bloqueados y fuera de uso.
 - `/clave`: cambia o elimina el proveedor y la clave. Cancelar conserva la

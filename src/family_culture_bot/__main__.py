@@ -31,7 +31,6 @@ from family_culture_bot.application.combine_activity_sources import (
 )
 from family_culture_bot.application.export_family_data import export_family_data
 from family_culture_bot.application.find_chat_step import find_chat_step
-from family_culture_bot.application.find_family_data import find_family_data
 from family_culture_bot.application.find_last_update_id import find_last_update_id
 from family_culture_bot.application.find_llm_usage_summary import (
     find_llm_usage_retention_days,
@@ -417,9 +416,6 @@ def main(environ: Mapping[str, str] | None = None, argv: Sequence[str] = ()) -> 
         ),
         resume_processing=lambda chat_id: resume_family_processing(
             chat_id, accounts=accounts, sender=sender
-        ),
-        show_privacy=lambda chat_id: find_family_data(
-            chat_id, accounts=accounts, log=log, notice=notice, sender=sender
         ),
         show_configuration=lambda chat_id: show_family_configuration(
             chat_id, accounts=accounts, sender=sender

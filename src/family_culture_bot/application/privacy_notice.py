@@ -10,7 +10,6 @@ class PrivacyNotice:
 
     version: str
     basic: str
-    full: str
     groq: str
     openai: str = ""
     claude: str = ""

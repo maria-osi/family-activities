@@ -69,11 +69,10 @@ TODAY = date(2026, 12, 11)
 NOW = datetime(2026, 12, 11, 9, 0)
 SECRET = "gsk_clave_ficticia_0123456789"
 MASTER = base64.b64encode(bytes(range(32))).decode("ascii")
-NOTICE = PrivacyNotice("v1", "basico", "completo", "groq")
+NOTICE = PrivacyNotice("v1", "basico", "groq")
 MULTI_NOTICE = PrivacyNotice(
     "v1",
     "basico",
-    "completo",
     "aviso-groq",
     "aviso-openai",
     "aviso-claude",

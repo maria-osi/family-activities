@@ -149,7 +149,7 @@ tabla `llm_usage_daily` de su base.
 - **Acceso:** el resumen se consulta solo desde la línea de órdenes con acceso a
   la base (`python -m family_culture_bot llm-usage`); ningún comando de Telegram
   lo muestra.
-- **Transparencia y registro (RGPD 13 y 30):** el aviso de `/privacidad`
+- **Transparencia y registro (RGPD 13 y 30):** el aviso del alta y la descripción del perfil
   (versión `2026-12-15-llm-usage`) describe estos totales y su plazo. La titular
   añade el tratamiento a su registro de actividades.
 
@@ -182,8 +182,8 @@ Sin ellas no sale ningún dato y esta sección no aplica.
 - **Conservación (RGPD 5.1.e):** la titular debe fijar en el proyecto la menor
   retención que permita controlar costes (propuesta: 30 días). No hay un periodo
   verificado para el plan Hobby.
-- **Transparencia (RGPD 13 y 14) y registro (RGPD 30):** el aviso completo
-  (`/privacidad`, versión `2026-12-15-llm-usage`) nombra a Langfuse, los datos
+- **Transparencia (RGPD 13 y 14) y registro (RGPD 30):** el aviso del alta y la descripción del perfil
+  (versión `2026-12-15-llm-usage`) nombra a Langfuse, los datos
   técnicos, la base y el derecho de oposición. La titular debe añadir el
   tratamiento a su registro de actividades.
 - **Seguridad (RGPD 32):** `LANGFUSE_SECRET_KEY` vive solo en variables de
@@ -192,7 +192,7 @@ Sin ellas no sale ningún dato y esta sección no aplica.
 
 ## Derechos
 
-- acceso: `/privacidad`;
+- acceso y portabilidad: `/exportar`;
 - rectificación: `/perfil` y `/clave`;
 - supresión: quitar una actividad, vaciar la agenda o usar `/borrar`;
 - retirada del consentimiento del proveedor: eliminar la clave con `/clave`;
@@ -251,7 +251,7 @@ su DPA y política. La guía de operación documenta revisión e incidentes.
   riesgo alto, se consultaría a la Agencia antes de tratar.
 - **Opinión de las familias (RGPD 35.9):** no se ha hecho consulta formal por la
   escala de piloto; las familias participantes conocen el tratamiento por el
-  aviso del alta y por `/privacidad`.
+  aviso del alta y por la descripción del perfil.
 - **Decisiones automatizadas (RGPD 22):** no las hay. La IA solo normaliza zona y
   fecha, y las reglas del dominio deciden la búsqueda.
 

@@ -163,7 +163,6 @@ class Harness:
             export_data=self.action("export_data"),
             restrict_processing=self.action("restrict_processing"),
             resume_processing=self.action("resume_processing"),
-            show_privacy=self.action("show_privacy"),
             show_configuration=self.action("show_configuration"),
             show_plan=self.action("show_plan"),
             add_to_plan=self.action("add_to_plan"),
@@ -320,14 +319,12 @@ def test_new_chat_starts_the_registration_with_any_message() -> None:
 
 
 @pytest.mark.parametrize("step", list(ChatStep))
-def test_borrar_and_privacidad_work_in_every_step(step: ChatStep) -> None:
-    harness = Harness(
-        ok(message(1, "/borrar"), message(2, "/privacidad@mi_bot")), step=step
-    )
+def test_borrar_works_in_every_step(step: ChatStep) -> None:
+    harness = Harness(ok(message(1, "/borrar")), step=step)
 
     harness.run()
 
-    assert harness.effects == [("erase_data", CHAT), ("show_privacy", CHAT)]
+    assert harness.effects == [("erase_data", CHAT)]
 
 
 @pytest.mark.parametrize("step", list(ChatStep))
