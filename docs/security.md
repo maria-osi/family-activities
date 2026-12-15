@@ -29,7 +29,7 @@ públicas no reciben datos personales.
 | Base efímera por volumen ausente | `DATABASE_PATH` debe apuntar a un directorio ya montado y escribible; el proceso no lo crea. |
 | Repetición tras redespliegue | `last_update_id` y envíos confirmados persisten en SQLite. |
 | Agenda de una familia visible para otra | Clave compuesta con `chat_id`, acceso siempre acotado al chat y borrado en cascada. |
-| Abuso y gasto | `MAX_USERS`, cinco acciones por minuto y chat, preguntas de 300 caracteres, tiempos de espera y reintentos acotados. |
+| Abuso y gasto | `MAX_USERS`, cinco preguntas culturales por minuto y chat, preguntas de 300 caracteres, tiempos de espera y reintentos acotados. Las acciones de configuración no llaman a la IA y no consumen ese cupo. |
 | Fuga por errores | Eventos técnicos sin `chat_id`, textos ni claves; adaptadores traducen errores sin causa sensible. |
 | Copia restaura datos suprimidos | Procedimiento de restauración exige volver a aplicar supresiones posteriores antes de reabrir. |
 | Acceso al volumen o a Railway | Acceso mínimo a la cuenta, 2FA, rotación de credenciales y revisión de miembros y despliegues. |

@@ -290,12 +290,6 @@ def _command(text: str) -> str | None:
 def _dispatch_message(
     message: dict[str, object], chat_id: int, actions: ChatActions
 ) -> None:
-    verdict = actions.check_rate(chat_id)
-    if verdict is RateVerdict.DROP:
-        return
-    if verdict is RateVerdict.WARN:
-        actions.send_guide(chat_id, ChatGuide.RATE_LIMITED)
-        return
     step = actions.find_step(chat_id)
     raw_text = message.get("text")
     text = raw_text.strip() if isinstance(raw_text, str) else None
@@ -324,8 +318,15 @@ def _dispatch_message(
         actions.clear_plan(chat_id)
     elif command is None and len(text) > MAX_QUESTION_LENGTH:
         actions.send_guide(chat_id, ChatGuide.TOO_LONG)
-    elif command is None:
+    elif command is None and _question_is_allowed(chat_id, actions):
         actions.answer_question(chat_id, text)
+
+
+def _question_is_allowed(chat_id: int, actions: ChatActions) -> bool:
+    verdict = actions.check_rate(chat_id)
+    if verdict is RateVerdict.WARN:
+        actions.send_guide(chat_id, ChatGuide.RATE_LIMITED)
+    return verdict is RateVerdict.ACCEPT
 
 
 def _dispatch_pending_step(
@@ -356,15 +357,9 @@ def _dispatch_callback_query(
     client: _UpdatesClient,
     actions: ChatActions,
 ) -> None:
-    verdict = actions.check_rate(chat_id)
-    if verdict is RateVerdict.DROP:
-        return
     callback_query_id = callback_query.get("id")
     if isinstance(callback_query_id, str):
         client.answer_callback_query(callback_query_id)
-    if verdict is RateVerdict.WARN:
-        actions.send_guide(chat_id, ChatGuide.RATE_LIMITED)
-        return
     data = callback_query.get("data")
     if not isinstance(data, str):
         actions.send_guide(chat_id, ChatGuide.HELP)
@@ -402,6 +397,7 @@ def _dispatch_example(data: str, chat_id: int, actions: ChatActions) -> None:
     if question is None:
         actions.send_guide(chat_id, ChatGuide.HELP)
     elif actions.find_step(chat_id) is ChatStep.ACTIVE:
-        actions.answer_question(chat_id, question)
+        if _question_is_allowed(chat_id, actions):
+            actions.answer_question(chat_id, question)
     else:
         actions.repeat_step(chat_id)

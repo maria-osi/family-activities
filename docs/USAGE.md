@@ -31,9 +31,9 @@ perfil, la edad ni el `chat_id`.
 Si la configuración está incompleta, la clave no puede descifrarse o el proveedor
 rechaza o no puede procesar la petición, se usa el intérprete local y el bot
 recomienda revisar `/clave` cuando corresponde. El bot no guarda el texto de las
-preguntas. El límite es común para
-mensajes y botones: cinco acciones por minuto y chat; avisa una vez y descarta
-el exceso.
+preguntas. El límite se aplica solo a las preguntas culturales, también cuando
+se lanzan desde un ejemplo: cinco preguntas por minuto y chat. La configuración,
+el alta, los comandos y la agenda no consumen ese cupo.
 
 ## Comandos
 

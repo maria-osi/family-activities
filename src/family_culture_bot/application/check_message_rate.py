@@ -9,7 +9,7 @@ __all__ = ["RateVerdict", "check_message_rate"]
 def check_message_rate(
     chat_id: int, *, accounts: FamilyAccounts, now: datetime
 ) -> RateVerdict:
-    """Cuenta un mensaje de una familia registrada; un chat sin cuenta no se limita."""
+    """Cuenta una pregunta de una familia; un chat sin cuenta no se limita."""
     if accounts.find_family_account(chat_id) is None:
         return RateVerdict.ACCEPT
     rate, verdict = record_message(accounts.find_message_rate(chat_id), now)

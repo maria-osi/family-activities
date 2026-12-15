@@ -343,6 +343,7 @@ def test_pending_steps_take_their_answer_and_repeat_otherwise() -> None:
         harness.run()
 
         assert harness.effects == [expected], (step, text)
+        assert not any(call[0] == "check_rate" for call in harness.calls)
 
 
 def test_a_pending_step_with_a_non_text_message_gets_the_text_only_guide() -> None:
@@ -438,6 +439,26 @@ def test_rate_verdicts_warn_once_and_drop() -> None:
     assert [request["url"] for request in harness.telegram.requests] == [
         f"/bot{TOKEN}/getUpdates"
     ]
+
+
+def test_configuration_and_plan_actions_do_not_consume_question_rate() -> None:
+    harness = Harness(
+        ok(
+            message(1, "/configuracion"),
+            message(2, "/clave"),
+            callback(3, "provider:openai"),
+            callback(4, "consent_llm"),
+            callback(5, "plan:clear"),
+            message(6, "¿Qué hay mañana?"),
+        )
+    )
+
+    harness.run()
+
+    assert [call for call in harness.calls if call[0] == "check_rate"] == [
+        ("check_rate", CHAT)
+    ]
+    assert harness.effects[-1] == ("answer_question", CHAT, "¿Qué hay mañana?")
 
 
 @pytest.mark.parametrize(
