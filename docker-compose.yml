@@ -1,0 +1,16 @@
+services:
+  bot:
+    build: .
+    image: family-culture-bot
+    # Variables secretas: copia .env.example a .env y rellénalo. El proceso no
+    # lee .env por sí mismo; Compose las inyecta en el contenedor.
+    env_file: .env
+    environment:
+      # Dentro del volumen; el proceso no crea el directorio padre.
+      DATABASE_PATH: /data/family_culture_bot.db
+    volumes:
+      - bot-data:/data
+    restart: on-failure:10
+
+volumes:
+  bot-data:

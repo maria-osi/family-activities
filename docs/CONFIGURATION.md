@@ -20,6 +20,10 @@ fuera de Git.
 | `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_BASE_URL` | Opcionales y juntas: registran en Langfuse modelo, tokens y latencia de cada llamada a IA, sin texto de preguntas ni datos de la familia. `LANGFUSE_BASE_URL` debe ser https (región UE: `https://cloud.langfuse.com`; EE. UU.: `https://us.cloud.langfuse.com`). Sin ellas el consumo se sigue sumando en la base del bot, pero no se envía a Langfuse. | vacío |
 | `GEMINI_MODEL` | Modelo usado para Gemini. | `gemini-2.0-flash-001` |
 
+Con Docker Compose: copia `.env.example` a `.env`, rellénalo y ejecuta
+`docker compose up -d --build`. Compose inyecta `.env` y fija `DATABASE_PATH`
+dentro del volumen `bot-data`.
+
 Si falta una variable obligatoria o su formato es inválido, el proceso termina
 antes de conectarse a Telegram. El error nombra la variable, nunca el valor.
 No existen `TELEGRAM_CHAT_ID`, `GROQ_API_KEY`, `GROQ_ENABLED` ni
