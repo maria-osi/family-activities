@@ -1,4 +1,5 @@
 from family_culture_bot.application.answer_activity_question import QueryInterpreter
+from family_culture_bot.application.llm_usage_recorder import LlmUsageRecorder
 from family_culture_bot.domain.activity_question import AreaMap
 from family_culture_bot.domain.llm_provider import LlmProvider
 from family_culture_bot.infrastructure.anthropic.claude_query_interpreter import (
@@ -29,6 +30,7 @@ class ProviderQueryInterpreterFactory:
         claude_model: str,
         gemini_model: str,
         area_map: AreaMap,
+        usage_recorder: LlmUsageRecorder | None = None,
     ) -> None:
         self._models = {
             LlmProvider.GROQ: groq_model,
@@ -39,6 +41,7 @@ class ProviderQueryInterpreterFactory:
         if any(not model.strip() for model in self._models.values()):
             raise ValueError("Falta un modelo de proveedor de IA.")
         self._area_map = area_map
+        self._usage_recorder = usage_recorder
         self._local = LocalQueryInterpreter(area_map)
 
     def create_query_interpreter(
@@ -62,4 +65,6 @@ class ProviderQueryInterpreterFactory:
             LlmProvider.CLAUDE: ClaudeQueryInterpreter,
             LlmProvider.GEMINI: GeminiQueryInterpreter,
         }[provider]
-        return interpreter(llm_key, model, self._area_map)
+        return interpreter(
+            llm_key, model, self._area_map, usage_recorder=self._usage_recorder
+        )

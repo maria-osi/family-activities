@@ -17,6 +17,7 @@ fuera de Git.
 | `GROQ_MODEL` | Modelo usado con la clave de cada familia. | `openai/gpt-oss-20b` |
 | `OPENAI_MODEL` | Modelo usado para OpenAI. | `gpt-4o-mini` |
 | `CLAUDE_MODEL` | Modelo usado para Claude. | `claude-3-5-haiku-20241022` |
+| `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_HOST` | Opcionales y juntas: registran en Langfuse modelo, tokens y latencia de cada llamada a IA, sin texto de preguntas ni datos de la familia. `LANGFUSE_HOST` debe ser https (región UE: `https://cloud.langfuse.com`; EE. UU.: `https://us.cloud.langfuse.com`). Sin ellas no se registra nada. | vacío |
 | `GEMINI_MODEL` | Modelo usado para Gemini. | `gemini-2.0-flash-001` |
 
 Si falta una variable obligatoria o su formato es inválido, el proceso termina

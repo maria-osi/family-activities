@@ -7,6 +7,7 @@
 - `chat_id`, distrito, franja de edad y consentimientos;
 - historial de envíos y datos bloqueados;
 - actividades guardadas en la agenda personal de cada familia;
+- claves de la API de Langfuse (`LANGFUSE_SECRET_KEY`), si la titular lo activa;
 - volumen SQLite, código y configuración del servicio.
 
 ## Límites de confianza
@@ -14,8 +15,10 @@
 La persona titular administra GitHub y Railway. Telegram es responsable de su
 mensajería. Railway actúa como encargado del alojamiento. El proveedor de IA
 elegido recibe únicamente el texto de una pregunta bajo la cuenta comercial,
-el DPA y la clave de la familia. Las agendas
-públicas no reciben datos personales.
+el DPA y la clave de la familia. Langfuse,
+si se activa, recibe solo metadatos de consumo (modelo, tokens, latencia y
+resultado) bajo la cuenta de la titular. Las agendas públicas no reciben datos
+personales.
 
 ## Amenazas y mitigaciones
 
@@ -30,6 +33,7 @@ públicas no reciben datos personales.
 | Repetición tras redespliegue | `last_update_id` y envíos confirmados persisten en SQLite. |
 | Agenda de una familia visible para otra | Clave compuesta con `chat_id`, acceso siempre acotado al chat y borrado en cascada. |
 | Abuso y gasto | `MAX_USERS`, cinco preguntas culturales por minuto y chat, preguntas de 300 caracteres, tiempos de espera y reintentos acotados. Las acciones de configuración no llaman a la IA y no consumen ese cupo. |
+| Fuga de datos a Langfuse | `LlmUsage` no tiene campos de texto, clave ni chat; host obligatoriamente https; configuración parcial falla cerrada; el envío usa hilo aparte y tiempo de espera de 3 s, y un fallo solo deja un aviso sin secretos. |
 | Fuga por errores | Eventos técnicos sin `chat_id`, textos ni claves; adaptadores traducen errores sin causa sensible. |
 | Copia restaura datos suprimidos | Procedimiento de restauración exige volver a aplicar supresiones posteriores antes de reabrir. |
 | Acceso al volumen o a Railway | Acceso mínimo a la cuenta, 2FA, rotación de credenciales y revisión de miembros y despliegues. |
@@ -37,7 +41,7 @@ públicas no reciben datos personales.
 
 ## Secretos
 
-`TELEGRAM_BOT_TOKEN`, `LLM_KEY_MASTER_KEY` y las claves de cada familia no se
+`TELEGRAM_BOT_TOKEN`, `LLM_KEY_MASTER_KEY`, `LANGFUSE_SECRET_KEY` y las claves de cada familia no se
 imprimen. La clave maestra debe rotarse con un procedimiento que vuelva a cifrar
 las claves existentes; sustituirla sin migración hace ilegibles las claves y el
 bot degrada al intérprete local. La clave de una familia solo se descifra para

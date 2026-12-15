@@ -17,7 +17,7 @@ ejecutándose en el entorno virtual del host.
 | --- | --- |
 | `domain/` | Cuentas, franjas de edad, límite de familias, retención, fechas y reglas puras. |
 | `application/` | Casos de uso de alta, consentimientos, clave, privacidad, preguntas, envío y purga; define puertos. |
-| `infrastructure/` | SQLite y migraciones, AES-GCM, adaptadores de Groq, OpenAI, Claude y Gemini, Telegram saliente, YAML y fuentes culturales. |
+| `infrastructure/` | SQLite y migraciones, AES-GCM, adaptadores de Groq, OpenAI, Claude y Gemini, registro opcional de consumo en Langfuse, Telegram saliente, YAML y fuentes culturales. |
 | `presentation/` | Long polling, validación de chats privados, comandos, botones y planificador. |
 | `__main__.py` | Lee configuración, construye adaptadores y conecta los casos de uso. |
 
@@ -40,6 +40,17 @@ proveedor y la clave de esa familia. La fábrica devuelve el intérprete local s
 no hay configuración completa o despacha a uno de los cuatro adaptadores HTTPS.
 Todos devuelven los mismos campos normalizados de zona y fecha; el dominio los
 valida antes de buscar actividades.
+
+## Registro de consumo de IA
+
+`application/` define el puerto `LlmUsageRecorder` y el dato `LlmUsage`: proveedor,
+modelo, tokens, latencia y resultado, sin texto ni identificadores. Los cuatro
+adaptadores de proveedor miden cada llamada con `LlmUsageReporter` y la entregan
+al puerto. `LangfuseUsageRecorder` lo implementa en `infrastructure/langfuse/`
+y es opcional: `__main__.py` lo crea solo si están las tres variables `LANGFUSE_*`
+y, si no, los adaptadores no registran nada. El dominio no lo conoce. Cambiar de
+servicio exige solo otro adaptador del puerto. Un fallo del registro nunca
+afecta a la respuesta a la familia.
 
 ## Persistencia
 
@@ -65,6 +76,7 @@ de la base no existe o no es escribible, el proceso falla cerrado.
 - Railway: cómputo, volumen y logs técnicos.
 - Groq, OpenAI, Anthropic o Google: solo el texto de una pregunta, cuando la
   familia elige ese proveedor, acepta su aviso y aporta su clave.
+- Langfuse (opcional): metadatos de consumo de IA, sin datos de las familias.
 - Fuentes culturales: agendas públicas; no reciben datos de las familias.
 
 No hay servidor HTTP, webhook, cron externo ni base gestionada separada.
