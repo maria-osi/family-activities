@@ -9,27 +9,27 @@ from pathlib import Path
 import pytest
 from provider_interpreter_support import Network
 
-from family_culture_bot.application.answer_activity_question import (
+from family_activities.application.answer_activity_question import (
     QueryInterpreterFailure,
 )
-from family_culture_bot.application.llm_usage_recorder import (
+from family_activities.application.llm_usage_recorder import (
     LlmUsage,
     LlmUsageRecorderGroup,
 )
-from family_culture_bot.domain.activity_question import AreaMap
-from family_culture_bot.domain.llm_provider import LlmProvider
-from family_culture_bot.domain.llm_usage_cost import LlmPrice
-from family_culture_bot.infrastructure.langfuse.langfuse_usage_recorder import (
+from family_activities.domain.activity_question import AreaMap
+from family_activities.domain.llm_provider import LlmProvider
+from family_activities.domain.llm_usage_cost import LlmPrice
+from family_activities.infrastructure.langfuse.langfuse_usage_recorder import (
     LangfuseUsageRecorder,
 )
-from family_culture_bot.infrastructure.openai.openai_query_interpreter import (
+from family_activities.infrastructure.openai.openai_query_interpreter import (
     OpenAIQueryInterpreter,
 )
-from family_culture_bot.infrastructure.sqlite.database import (
+from family_activities.infrastructure.sqlite.database import (
     DatabaseError,
     SqliteDatabase,
 )
-from family_culture_bot.infrastructure.sqlite.llm_usage_log import SqliteLlmUsageLog
+from family_activities.infrastructure.sqlite.llm_usage_log import SqliteLlmUsageLog
 
 NOW = datetime(2026, 12, 15, 10, 0, tzinfo=UTC)
 TODAY = date(2026, 12, 15)

@@ -4,21 +4,21 @@ from decimal import Decimal
 
 import pytest
 
-from family_culture_bot.application.chat_examples import CHAT_EXAMPLES
-from family_culture_bot.application.compose_chat_answer import (
+from family_activities.application.chat_examples import CHAT_EXAMPLES
+from family_activities.application.compose_chat_answer import (
     AI_INTERPRETATION_NOTICE,
     ChatAnswerKind,
     ChatGuide,
     compose_activity_answer,
     compose_chat_guide,
 )
-from family_culture_bot.application.find_cultural_activities import (
+from family_activities.application.find_cultural_activities import (
     CulturalActivitySummary,
 )
-from family_culture_bot.application.format_activity_cards import (
+from family_activities.application.format_activity_cards import (
     TELEGRAM_MESSAGE_LIMIT,
 )
-from family_culture_bot.application.rich_message import measure_length
+from family_activities.application.rich_message import measure_length
 
 THURSDAY = date(2026, 12, 10)
 FRIDAY = date(2026, 12, 11)
@@ -321,7 +321,7 @@ def test_help_lists_every_command_the_bot_handles() -> None:
     import re
     from pathlib import Path
 
-    import family_culture_bot.presentation.telegram.telegram_updates as updates
+    import family_activities.presentation.telegram.telegram_updates as updates
 
     handled = set(re.findall(r'"(/[a-z]+)"', Path(updates.__file__).read_text()))
     text = compose_chat_guide(ChatGuide.HELP).plain_text

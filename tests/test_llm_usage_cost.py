@@ -2,11 +2,11 @@ from decimal import Decimal
 
 import pytest
 
-from family_culture_bot.domain.llm_usage_cost import (
+from family_activities.domain.llm_usage_cost import (
     LlmPrice,
     estimate_llm_cost_microusd,
 )
-from family_culture_bot.domain.retention import (
+from family_activities.domain.retention import (
     LLM_USAGE_RETENTION_DAYS,
     find_llm_usage_cutoff,
 )

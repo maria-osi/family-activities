@@ -4,14 +4,14 @@ from datetime import UTC, datetime
 import pytest
 from provider_interpreter_support import Network
 
-from family_culture_bot import __main__ as root
-from family_culture_bot.application.llm_usage_recorder import LlmUsage
-from family_culture_bot.domain.activity_question import AreaMap
-from family_culture_bot.domain.llm_provider import LlmProvider
-from family_culture_bot.infrastructure.langfuse.langfuse_usage_recorder import (
+from family_activities import __main__ as root
+from family_activities.application.llm_usage_recorder import LlmUsage
+from family_activities.domain.activity_question import AreaMap
+from family_activities.domain.llm_provider import LlmProvider
+from family_activities.infrastructure.langfuse.langfuse_usage_recorder import (
     LangfuseUsageRecorder,
 )
-from family_culture_bot.infrastructure.openai.openai_query_interpreter import (
+from family_activities.infrastructure.openai.openai_query_interpreter import (
     OpenAIQueryInterpreter,
 )
 

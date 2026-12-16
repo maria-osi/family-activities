@@ -2,13 +2,13 @@ import sqlite3
 from datetime import date, time
 from pathlib import Path
 
-from family_culture_bot.application.planned_activities import PlannedActivity
-from family_culture_bot.domain.family_account import FamilyAccount, FamilyState
-from family_culture_bot.infrastructure.sqlite.database import SqliteDatabase
-from family_culture_bot.infrastructure.sqlite.family_accounts import (
+from family_activities.application.planned_activities import PlannedActivity
+from family_activities.domain.family_account import FamilyAccount, FamilyState
+from family_activities.infrastructure.sqlite.database import SqliteDatabase
+from family_activities.infrastructure.sqlite.family_accounts import (
     SqliteFamilyAccounts,
 )
-from family_culture_bot.infrastructure.sqlite.planned_activities import (
+from family_activities.infrastructure.sqlite.planned_activities import (
     SqlitePlannedActivities,
 )
 

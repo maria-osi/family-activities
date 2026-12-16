@@ -1,4 +1,4 @@
-from family_culture_bot.application.chat_examples import (
+from family_activities.application.chat_examples import (
     CHAT_EXAMPLES,
     find_chat_example_question,
 )

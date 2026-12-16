@@ -6,19 +6,19 @@ from pathlib import Path
 
 import pytest
 
-from family_culture_bot.application.find_cultural_activities import (
+from family_activities.application.find_cultural_activities import (
     ActivitySearchResult,
     ActivitySourceError,
     CulturalActivitySummary,
 )
-from family_culture_bot.application.persist_activity_catalog import (
+from family_activities.application.persist_activity_catalog import (
     PersistedActivitySource,
 )
-from family_culture_bot.domain.retention import CATALOG_RETENTION_DAYS
-from family_culture_bot.infrastructure.sqlite.activity_catalog import (
+from family_activities.domain.retention import CATALOG_RETENTION_DAYS
+from family_activities.infrastructure.sqlite.activity_catalog import (
     SqliteActivityCatalog,
 )
-from family_culture_bot.infrastructure.sqlite.database import SqliteDatabase
+from family_activities.infrastructure.sqlite.database import SqliteDatabase
 
 TODAY = date(2026, 12, 15)
 KEY = "madrid_agenda"

@@ -2,12 +2,12 @@ from datetime import date, timedelta
 
 import pytest
 
-from family_culture_bot.domain.activity_question import (
+from family_activities.domain.activity_question import (
     ClarificationReason,
     QuestionClarification,
     normalize_question_text,
 )
-from family_culture_bot.domain.question_period import (
+from family_activities.domain.question_period import (
     find_date_expression_length,
     find_number_word_value,
     find_question_period,

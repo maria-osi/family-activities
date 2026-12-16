@@ -9,63 +9,63 @@ from importlib import resources
 
 import pytest
 
-from family_culture_bot.application.accept_data_consent import accept_data_consent
-from family_culture_bot.application.accept_groq_consent import accept_groq_consent
-from family_culture_bot.application.advise_activity_question import ActivityAdvice
-from family_culture_bot.application.answer_activity_question import (
+from family_activities.application.accept_data_consent import accept_data_consent
+from family_activities.application.accept_groq_consent import accept_groq_consent
+from family_activities.application.advise_activity_question import ActivityAdvice
+from family_activities.application.answer_activity_question import (
     ClarificationRequest,
     ClarificationTopic,
     InterpretedActivityQuestion,
     QueryInterpreterError,
     QueryInterpreterFailure,
 )
-from family_culture_bot.application.answer_family_question import answer_family_question
-from family_culture_bot.application.block_family_data import block_family_data
-from family_culture_bot.application.choose_child_ages import choose_child_ages
-from family_culture_bot.application.choose_home_area import choose_home_area
-from family_culture_bot.application.choose_llm_provider import choose_llm_provider
-from family_culture_bot.application.family_accounts import SealedLlmKey
-from family_culture_bot.application.find_chat_step import ChatStep, find_chat_step
-from family_culture_bot.application.find_cultural_activities import (
+from family_activities.application.answer_family_question import answer_family_question
+from family_activities.application.block_family_data import block_family_data
+from family_activities.application.choose_child_ages import choose_child_ages
+from family_activities.application.choose_home_area import choose_home_area
+from family_activities.application.choose_llm_provider import choose_llm_provider
+from family_activities.application.family_accounts import SealedLlmKey
+from family_activities.application.find_chat_step import ChatStep, find_chat_step
+from family_activities.application.find_cultural_activities import (
     ActivitySearchResult,
     CulturalActivitySummary,
 )
-from family_culture_bot.application.llm_key_cipher import LlmKeyUnreadableError
-from family_culture_bot.application.privacy_notice import PrivacyNotice
-from family_culture_bot.application.profile_defaults import ProfileDefaults
-from family_culture_bot.application.request_llm_key_change import (
+from family_activities.application.llm_key_cipher import LlmKeyUnreadableError
+from family_activities.application.privacy_notice import PrivacyNotice
+from family_activities.application.profile_defaults import ProfileDefaults
+from family_activities.application.request_llm_key_change import (
     request_llm_key_change,
 )
-from family_culture_bot.application.reselect_llm_provider import reselect_llm_provider
-from family_culture_bot.application.restart_family_profile import (
+from family_activities.application.reselect_llm_provider import reselect_llm_provider
+from family_activities.application.restart_family_profile import (
     restart_family_profile,
 )
-from family_culture_bot.application.rich_message import RichMessage
-from family_culture_bot.application.save_llm_key import save_llm_key
-from family_culture_bot.application.send_weekly_recommendations import (
+from family_activities.application.rich_message import RichMessage
+from family_activities.application.save_llm_key import save_llm_key
+from family_activities.application.send_weekly_recommendations import (
     MessageDeliveryError,
 )
-from family_culture_bot.application.send_weekly_to_families import (
+from family_activities.application.send_weekly_to_families import (
     send_weekly_to_families,
 )
-from family_culture_bot.application.skip_llm_key import skip_llm_key
-from family_culture_bot.application.start_family_registration import (
+from family_activities.application.skip_llm_key import skip_llm_key
+from family_activities.application.start_family_registration import (
     RegistrationStart,
     start_family_registration,
 )
-from family_culture_bot.domain.activity_question import AreaMap
-from family_culture_bot.domain.family_account import FamilyAccount, FamilyState
-from family_culture_bot.domain.llm_provider import LlmProvider
-from family_culture_bot.domain.retention import find_blocked_data_cutoff
-from family_culture_bot.infrastructure.crypto.aes_gcm_llm_key_cipher import (
+from family_activities.domain.activity_question import AreaMap
+from family_activities.domain.family_account import FamilyAccount, FamilyState
+from family_activities.domain.llm_provider import LlmProvider
+from family_activities.domain.retention import find_blocked_data_cutoff
+from family_activities.infrastructure.crypto.aes_gcm_llm_key_cipher import (
     AesGcmLlmKeyCipher,
 )
-from family_culture_bot.infrastructure.profiles.yaml_privacy_notice_reader import (
+from family_activities.infrastructure.profiles.yaml_privacy_notice_reader import (
     YamlPrivacyNoticeReader,
 )
-from family_culture_bot.infrastructure.sqlite.database import SqliteDatabase
-from family_culture_bot.infrastructure.sqlite.delivery_log import SqliteDeliveryLog
-from family_culture_bot.infrastructure.sqlite.family_accounts import (
+from family_activities.infrastructure.sqlite.database import SqliteDatabase
+from family_activities.infrastructure.sqlite.delivery_log import SqliteDeliveryLog
+from family_activities.infrastructure.sqlite.family_accounts import (
     SqliteFamilyAccounts,
 )
 
@@ -706,7 +706,7 @@ def test_data_and_last_update_id_survive_reopening_database(accounts, cipher, db
 
 def test_v1_database_migrates_groq_provider_and_pending_selection(db_path):
     migration = (
-        resources.files("family_culture_bot.infrastructure.sqlite")
+        resources.files("family_activities.infrastructure.sqlite")
         / "migrations"
         / "001_initial_schema.sql"
     ).read_text(encoding="utf-8")

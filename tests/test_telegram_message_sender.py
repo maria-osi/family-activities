@@ -4,15 +4,15 @@ from http.client import RemoteDisconnected
 
 import pytest
 
-from family_culture_bot.application.rich_message import (
+from family_activities.application.rich_message import (
     MessageButton,
     RichMessage,
     TextSpan,
 )
-from family_culture_bot.application.send_weekly_recommendations import (
+from family_activities.application.send_weekly_recommendations import (
     MessageDeliveryError,
 )
-from family_culture_bot.infrastructure.telegram.telegram_message_sender import (
+from family_activities.infrastructure.telegram.telegram_message_sender import (
     TelegramMessageSender,
 )
 
@@ -384,7 +384,7 @@ def test_client_error_is_not_retried_nor_resent_as_plain_text():
 
 
 def test_groups_buttons_by_buttons_per_row():
-    from family_culture_bot.application.rich_message import (
+    from family_activities.application.rich_message import (
         MessageButton,
         RichMessage,
         TextSpan,

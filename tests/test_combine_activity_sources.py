@@ -3,17 +3,17 @@ from datetime import date
 
 import pytest
 
-from family_culture_bot.application.combine_activity_sources import (
+from family_activities.application.combine_activity_sources import (
     CombinedActivitySource,
 )
-from family_culture_bot.application.find_cultural_activities import (
+from family_activities.application.find_cultural_activities import (
     ActivitySearchFilters,
     ActivitySearchResult,
     ActivitySourceError,
     CulturalActivitySummary,
     find_cultural_activities,
 )
-from family_culture_bot.infrastructure.sources.madrid_activity_source import (
+from family_activities.infrastructure.sources.madrid_activity_source import (
     MadridActivitySource,
     madrid_libraries_source,
 )

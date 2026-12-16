@@ -1,11 +1,11 @@
 # Estilo del código
 
-Normas de código de Family Culture Bot. Complementan el mapa de capas de [ARCHITECTURE.md](ARCHITECTURE.md) y se comprueban con los comandos del [README](../README.md#comprobaciones). Si una norma de aquí choca con la skill `layered-architecture-guideline`, manda este documento.
+Normas de código de Family activities. Complementan el mapa de capas de [ARCHITECTURE.md](ARCHITECTURE.md) y se comprueban con los comandos del [README](../README.md#comprobaciones). Si una norma de aquí choca con la skill `layered-architecture-guideline`, manda este documento.
 
 ## Lenguaje y herramientas
 
 - Python 3.12 o posterior, con anotaciones de tipo en las firmas públicas.
-- `ruff check .` con la regla `I` (orden de imports) y `ruff format --check .`. Los imports van absolutos desde `family_culture_bot`.
+- `ruff check .` con la regla `I` (orden de imports) y `ruff format --check .`. Los imports van absolutos desde `family_activities`.
 - Los comentarios y la documentación se escriben en español. Los identificadores y las claves de configuración, en inglés.
 
 ## Nombres

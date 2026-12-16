@@ -5,32 +5,32 @@ from http.client import HTTPException
 import pytest
 from provider_interpreter_support import Network
 
-from family_culture_bot.application.answer_activity_question import (
+from family_activities.application.answer_activity_question import (
     QueryInterpreterError,
     QueryInterpreterFailure,
 )
-from family_culture_bot.application.llm_usage_recorder import (
+from family_activities.application.llm_usage_recorder import (
     LlmUsage,
     LlmUsageRecorderGroup,
 )
-from family_culture_bot.domain.activity_question import AreaMap
-from family_culture_bot.domain.llm_provider import LlmProvider
-from family_culture_bot.infrastructure.anthropic.claude_query_interpreter import (
+from family_activities.domain.activity_question import AreaMap
+from family_activities.domain.llm_provider import LlmProvider
+from family_activities.infrastructure.anthropic.claude_query_interpreter import (
     ClaudeQueryInterpreter,
 )
-from family_culture_bot.infrastructure.gemini.gemini_query_interpreter import (
+from family_activities.infrastructure.gemini.gemini_query_interpreter import (
     GeminiQueryInterpreter,
 )
-from family_culture_bot.infrastructure.groq.groq_query_interpreter import (
+from family_activities.infrastructure.groq.groq_query_interpreter import (
     GroqQueryInterpreter,
 )
-from family_culture_bot.infrastructure.interpreter.llm_usage_reporter import (
+from family_activities.infrastructure.interpreter.llm_usage_reporter import (
     read_token_counts,
 )
-from family_culture_bot.infrastructure.llm.provider_query_interpreter_factory import (
+from family_activities.infrastructure.llm.provider_query_interpreter_factory import (
     ProviderQueryInterpreterFactory,
 )
-from family_culture_bot.infrastructure.openai.openai_query_interpreter import (
+from family_activities.infrastructure.openai.openai_query_interpreter import (
     OpenAIQueryInterpreter,
 )
 

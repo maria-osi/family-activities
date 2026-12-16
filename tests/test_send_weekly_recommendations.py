@@ -4,26 +4,26 @@ from datetime import date, time
 
 import pytest
 
-from family_culture_bot.application.compose_weekly_digest import (
+from family_activities.application.compose_weekly_digest import (
     TELEGRAM_MESSAGE_LIMIT,
     WeeklyDigestKind,
     compose_weekly_digest,
 )
-from family_culture_bot.application.find_cultural_activities import (
+from family_activities.application.find_cultural_activities import (
     ActivitySearchResult,
     ActivitySourceError,
     CulturalActivitySummary,
 )
-from family_culture_bot.application.rich_message import RichMessage, measure_length
-from family_culture_bot.application.send_weekly_recommendations import (
+from family_activities.application.rich_message import RichMessage, measure_length
+from family_activities.application.send_weekly_recommendations import (
     MessageDeliveryError,
     WeeklyDeliveryOutcome,
     send_weekly_recommendations,
 )
-from family_culture_bot.domain.weekly_delivery import (
+from family_activities.domain.weekly_delivery import (
     find_activity_fingerprint,
 )
-from family_culture_bot.infrastructure.sources.madrid_activity_source import (
+from family_activities.infrastructure.sources.madrid_activity_source import (
     MadridActivitySource,
 )
 
@@ -257,7 +257,7 @@ def test_records_after_sending_and_leaves_the_purge_to_the_weekly_run() -> None:
 
 
 def test_non_friday_is_rejected_without_side_effects() -> None:
-    from family_culture_bot.domain.errors import DomainError
+    from family_activities.domain.errors import DomainError
 
     sender, log = Sender(), Log()
     with pytest.raises(DomainError):

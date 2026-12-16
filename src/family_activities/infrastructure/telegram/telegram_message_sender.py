@@ -1,0 +1,195 @@
+import json
+from collections.abc import Callable
+from http import HTTPStatus
+from http.client import HTTPException, HTTPSConnection
+from typing import Protocol
+
+from family_activities.application.rich_message import RichMessage, TextSpan
+from family_activities.application.send_weekly_recommendations import (
+    MessageDeliveryError,
+)
+
+_HOST = "api.telegram.org"
+_TIMEOUT_SECONDS = 10
+_MAX_RESPONSE_BYTES = 64 * 1024
+_MAX_ATTEMPTS = 3
+_BACKOFF_SECONDS = (1.0, 2.0)
+_MAX_RETRY_AFTER_SECONDS = 60.0
+_ALLOWED_SCHEMES = ("http://", "https://")
+
+
+def _escape_text(value: str) -> str:
+    return (
+        value.replace("&", "&amp;")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+        .replace('"', "&quot;")
+    )
+
+
+def _translate_span(span: TextSpan) -> str:
+    if not span.text:
+        return ""
+    html = _escape_text(span.text)
+    if span.url is not None and span.url.lower().startswith(_ALLOWED_SCHEMES):
+        href = _escape_text(span.url)
+        html = f'<a href="{href}">{html}</a>'
+    if span.bold:
+        html = f"<b>{html}</b>"
+    return html
+
+
+def translate_to_telegram_html(message: RichMessage) -> str:
+    return "".join(_translate_span(span) for span in message.spans)
+
+
+class _Response(Protocol):
+    status: int
+
+    def read(self, amt: int | None = None) -> bytes: ...
+
+
+class _Connection(Protocol):
+    def request(
+        self, method: str, url: str, body: bytes, headers: dict[str, str]
+    ) -> None: ...
+
+    def getresponse(self) -> _Response: ...
+
+    def close(self) -> None: ...
+
+
+def _open_telegram_connection() -> _Connection:
+    return HTTPSConnection(_HOST, timeout=_TIMEOUT_SECONDS)  # type: ignore[return-value]
+
+
+class _TransientError(Exception):
+    def __init__(self, retry_after: float | None = None) -> None:
+        super().__init__()
+        self.retry_after = retry_after
+
+
+class TelegramMessageSender:
+    def __init__(
+        self,
+        token: str,
+        *,
+        connection_factory: Callable[[], _Connection] = _open_telegram_connection,
+        sleep: Callable[[float], None],
+    ) -> None:
+        if not isinstance(token, str) or not token.strip():
+            raise ValueError("Falta el token de Telegram.")
+        self._send_path = f"/bot{token}/sendMessage"
+        self._delete_path = f"/bot{token}/deleteMessage"
+        self._description_path = f"/bot{token}/setMyDescription"
+        self._short_description_path = f"/bot{token}/setMyShortDescription"
+        self._connection_factory = connection_factory
+        self._sleep = sleep
+
+    def send_message(self, chat_id: int, message: RichMessage) -> None:
+        _require_private_chat(chat_id)
+        payload: dict[str, object] = {
+            "chat_id": chat_id,
+            "text": translate_to_telegram_html(message),
+            "parse_mode": "HTML",
+            "disable_web_page_preview": True,
+        }
+        if message.buttons:
+            per_row = max(1, message.buttons_per_row)
+            payload["reply_markup"] = {
+                "inline_keyboard": [
+                    [
+                        {"text": button.text, "callback_data": button.key}
+                        for button in message.buttons[start : start + per_row]
+                    ]
+                    for start in range(0, len(message.buttons), per_row)
+                ]
+            }
+        self._call(self._send_path, payload)
+
+    def delete_message(self, chat_id: int, message_id: int) -> None:
+        _require_private_chat(chat_id)
+        self._call(self._delete_path, {"chat_id": chat_id, "message_id": message_id})
+
+    def publish_bot_description(self, description: str, short_description: str) -> None:
+        self._call(self._description_path, {"description": description})
+        self._call(
+            self._short_description_path,
+            {"short_description": short_description},
+        )
+
+    def _call(self, path: str, payload: dict[str, object]) -> None:
+        body = json.dumps(payload).encode("utf-8")
+        for attempt in range(_MAX_ATTEMPTS):
+            try:
+                self._post(path, body)
+            except _TransientError as error:
+                if attempt == _MAX_ATTEMPTS - 1:
+                    raise MessageDeliveryError() from None
+                self._sleep(self._wait_seconds(attempt, error.retry_after))
+            else:
+                return
+
+    @staticmethod
+    def _wait_seconds(attempt: int, retry_after: float | None) -> float:
+        if retry_after is None:
+            return _BACKOFF_SECONDS[attempt]
+        return min(max(retry_after, 0.0), _MAX_RETRY_AFTER_SECONDS)
+
+    def _post(self, path: str, body: bytes) -> None:
+        try:
+            connection = self._connection_factory()
+            try:
+                connection.request(
+                    "POST",
+                    path,
+                    body,
+                    {"Content-Type": "application/json"},
+                )
+                with_response = connection.getresponse()
+                status = with_response.status
+                payload = with_response.read(_MAX_RESPONSE_BYTES)
+            finally:
+                connection.close()
+        except (OSError, HTTPException):
+            raise _TransientError() from None
+
+        if status == HTTPStatus.OK:
+            if _is_accepted(payload):
+                return
+            raise MessageDeliveryError(permanent=True) from None
+        if status == HTTPStatus.TOO_MANY_REQUESTS:
+            raise _TransientError(_retry_after(payload))
+        if status >= HTTPStatus.INTERNAL_SERVER_ERROR:
+            raise _TransientError()
+        raise MessageDeliveryError(permanent=True) from None
+
+
+def _require_private_chat(chat_id: int) -> None:
+    if type(chat_id) is not int or chat_id <= 0:
+        raise ValueError("El chat de Telegram debe ser un chat privado.")
+
+
+def _decode(payload: bytes) -> object:
+    try:
+        return json.loads(payload)
+    except ValueError:
+        return None
+
+
+def _is_accepted(payload: bytes) -> bool:
+    data = _decode(payload)
+    return isinstance(data, dict) and data.get("ok") is True
+
+
+def _retry_after(payload: bytes) -> float | None:
+    data = _decode(payload)
+    if not isinstance(data, dict):
+        return None
+    parameters = data.get("parameters")
+    if not isinstance(parameters, dict):
+        return None
+    value = parameters.get("retry_after")
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        return None
+    return float(value)

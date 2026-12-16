@@ -1,6 +1,6 @@
 # Contribuir
 
-Family Culture Bot es un proyecto privado con todos los derechos reservados ([LICENSE](LICENSE)). Las contribuciones se hacen solo por invitación de la persona titular.
+Family activities es un proyecto privado con todos los derechos reservados ([LICENSE](LICENSE)). Las contribuciones se hacen solo por invitación de la persona titular.
 
 Antes de empezar, lee el [objetivo y los principios](docs/CONSTITUTION.md) y el [mapa de capas](docs/ARCHITECTURE.md). El [README](README.md#arranque) explica la instalación.
 

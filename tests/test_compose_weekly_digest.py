@@ -2,15 +2,15 @@ from dataclasses import replace
 from datetime import date, time
 from decimal import Decimal
 
-from family_culture_bot.application.compose_weekly_digest import (
+from family_activities.application.compose_weekly_digest import (
     TELEGRAM_MESSAGE_LIMIT,
     WeeklyDigestKind,
     compose_weekly_digest,
 )
-from family_culture_bot.application.find_cultural_activities import (
+from family_activities.application.find_cultural_activities import (
     CulturalActivitySummary,
 )
-from family_culture_bot.application.rich_message import measure_length
+from family_activities.application.rich_message import measure_length
 
 FRIDAY = date(2026, 12, 11)
 ACTIVITY = CulturalActivitySummary(
@@ -226,7 +226,7 @@ def test_long_fields_do_not_exceed_limit() -> None:
 
 
 def test_first_activity_that_does_not_fit_leaves_none_included() -> None:
-    from family_culture_bot.application import compose_weekly_digest as module
+    from family_activities.application import compose_weekly_digest as module
 
     original = module.TELEGRAM_MESSAGE_LIMIT
     module.TELEGRAM_MESSAGE_LIMIT = 50

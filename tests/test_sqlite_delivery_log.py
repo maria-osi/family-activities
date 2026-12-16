@@ -5,13 +5,13 @@ from pathlib import Path
 
 import pytest
 
-from family_culture_bot.domain.family_account import FamilyAccount, FamilyState
-from family_culture_bot.infrastructure.sqlite.database import (
+from family_activities.domain.family_account import FamilyAccount, FamilyState
+from family_activities.infrastructure.sqlite.database import (
     DatabaseError,
     SqliteDatabase,
 )
-from family_culture_bot.infrastructure.sqlite.delivery_log import SqliteDeliveryLog
-from family_culture_bot.infrastructure.sqlite.family_accounts import (
+from family_activities.infrastructure.sqlite.delivery_log import SqliteDeliveryLog
+from family_activities.infrastructure.sqlite.family_accounts import (
     SqliteFamilyAccounts,
 )
 

@@ -2,8 +2,8 @@ from datetime import date
 
 import pytest
 
-from family_culture_bot.domain.errors import DomainError, ErrorKind
-from family_culture_bot.domain.weekly_delivery import (
+from family_activities.domain.errors import DomainError, ErrorKind
+from family_activities.domain.weekly_delivery import (
     DELIVERY_RETENTION_DAYS,
     find_activity_fingerprint,
     find_delivery_window,

@@ -1,104 +1,108 @@
-# Family Culture Bot
+# Family activities
 
-Bot de Telegram para que varias familias descubran actividades culturales
-infantiles. Cada chat privado completa su alta, mantiene su propio perfil y
-puede elegir Groq, OpenAI, Claude o Gemini y aportar una clave cifrada para
-interpretar preguntas difíciles. También puede usar solo la interpretación local.
+Bot de Telegram para que las familias encuentren actividades culturales
+infantiles en Madrid. Cada familia indica su distrito y las edades, pregunta en
+lenguaje natural y recibe cada viernes un resumen. Las actividades que le
+interesan se guardan en su agenda con un botón.
 
-El servicio se ejecuta en Railway con una sola réplica, long polling y SQLite
-en un volumen persistente. No necesita un Mac encendido ni un servidor HTTP.
+<p align="center">
+  <img src="docs/assets/bot-telegram.png" width="720" alt="Chat de Telegram: a la pregunta sobre actividades de la semana en Hortaleza, el bot responde con dos fichas agrupadas por día, con hora, lugar, precio, edad recomendada, enlace y un botón para añadir cada una a la agenda">
+</p>
 
-## Requisitos
+- [Presentación del proyecto](docs/ACTUAL-presentacion-10min-v2-family-activities.pptx) (PowerPoint)
+- [Guía de uso completa](docs/USAGE.md)
+- [Arquitectura](docs/ARCHITECTURE.md)
 
-- Python 3.12 o posterior.
-- Una cuenta y un bot de Telegram.
-- Para producción, un proyecto de Railway con un volumen montado en `/data`.
+## Qué se puede hacer
 
-## Desarrollo local
+| En el chat | Qué pasa |
+| --- | --- |
+| Primer mensaje | Alta guiada: privacidad, distrito, edades y, si se quiere, proveedor de IA. |
+| «¿Qué hay esta semana en Hortaleza?» | Fichas con fecha, hora, lugar, precio, edad y enlace. |
+| Preguntar por un sitio concreto | Actividades a unos 30 minutos andando. Requiere IA activada. |
+| «Algo tranquilo para un día de lluvia» | Recomendación en texto libre sobre fichas reales de la agenda. Requiere IA activada. |
+| Botón «Añadir» y `/agenda` | Guarda actividades, las ordena por fecha y permite quitarlas. |
+| Viernes | Resumen semanal automático, sin repetir lo ya enviado. |
+| `/configuracion`, `/clave` | Cambia distrito, edades, proveedor o clave de IA. |
+| `/exportar`, `/limitar`, `/borrar` | Exportación, limitación y supresión de los datos. |
+
+## Cómo responde a una pregunta
+
+1. El intérprete local lee la zona, la fecha y la edad.
+2. Si no le basta y la familia ha activado la IA, el proveedor elegido (Groq,
+   OpenAI, Claude o Gemini) interpreta la pregunta con la clave de esa familia.
+3. El bot valida la respuesta con sus propias reglas.
+4. Busca en la agenda y filtra por zona, fecha y edad.
+5. Contesta con fichas reales y su enlace.
+
+La IA es opcional: sin ella, el bot funciona con la interpretación local.
+
+## Privacidad
+
+- No guarda el texto de las preguntas, nombres ni fechas de nacimiento.
+- La clave de IA se cifra con AES-GCM y el mensaje que la contiene se borra del chat.
+- El proveedor de IA no recibe el perfil, la edad guardada ni el identificador del chat.
+
+El detalle está en la [evaluación de impacto](docs/dpia.md), la
+[clasificación según el AI Act](docs/ai-act.md) y las
+[amenazas y mitigaciones](docs/security.md).
+
+## Arrancarlo
+
+Requiere Python 3.12 o posterior y un bot de Telegram.
 
 ```bash
 python3.12 -m venv .venv
 source .venv/bin/activate
 python -m pip install -e ".[dev]"
-```
 
-Exporta las variables obligatorias y arranca el paquete:
-
-```bash
 export TELEGRAM_BOT_TOKEN="..."
-export LLM_KEY_MASTER_KEY="..."
 export CONTROLLER_CONTACT="..."
-export DATABASE_PATH="$PWD/data/family-culture-bot.sqlite3"
+# 32 bytes en base64
+export LLM_KEY_MASTER_KEY="$(python -c 'import base64, os; print(base64.b64encode(os.urandom(32)).decode())')"
+export DATABASE_PATH="$PWD/data/family-activities.sqlite3"
+
 mkdir -p data
-python -m family_culture_bot
+python -m family_activities
 ```
 
-`LLM_KEY_MASTER_KEY` debe contener 32 bytes codificados en base64. Puede
-generarse sin imprimir otros secretos con:
-
-```bash
-python -c 'import base64, os; print(base64.b64encode(os.urandom(32)).decode())'
-```
-
-Las variables opcionales son `MAX_USERS` (4), `WEEKLY_SEND_TIME` (`09:00`),
-`GROQ_MODEL` (`openai/gpt-oss-20b`), `OPENAI_MODEL` (`gpt-4o-mini`),
-`CLAUDE_MODEL` (`claude-3-5-haiku-20241022`) y `GEMINI_MODEL`
-(`gemini-2.0-flash-001`). La referencia completa está en
+Guarda `LLM_KEY_MASTER_KEY`: con otra clave no se pueden descifrar las ya
+almacenadas. Las variables opcionales están en
 [`docs/CONFIGURATION.md`](docs/CONFIGURATION.md).
 
-## Uso
-
-El primer mensaje de un chat privado inicia el alta. La persona adulta acepta
-la información básica de privacidad, elige distrito, indica la franja de edad
-y decide con botones si quiere usar OpenAI, Gemini, Claude, Groq u omitir la IA
-y quedarse con la interpretación local. Para usar un proveedor confirma que su
-cuenta comercial tiene un DPA vigente, acepta su aviso y añade su propia clave. Al terminar ve un
-resumen sin secretos de su zona, edades, proveedor y estado de clave. Después
-puede preguntar en lenguaje natural y recibe el resumen semanal cada viernes.
-
-Comandos principales:
-
-- `/configuracion`: muestra distrito, edades y proveedor, y permite cambiarlos.
-- `/agenda`: muestra las actividades guardadas y permite quitarlas o vaciar la lista.
-- `/perfil`: sustituye distrito y franja de edad.
-- `/clave`: cambia o elimina el proveedor y la clave de IA.
-- `/exportar`: envía tus datos en JSON, sin la clave.
-- `/limitar` y `/reanudar`: conserva tus datos sin usarlos, o levanta la limitación.
-- `/borrar`: retira los consentimientos y suprime los datos de uso.
-
-Consulta [`docs/USAGE.md`](docs/USAGE.md) para el flujo completo.
+En producción se ejecuta en Railway con una sola réplica, long polling y SQLite
+en un volumen montado en `/data`. La [guía de operación](docs/operations.md)
+cubre despliegue, copias e incidentes.
 
 ## Comprobaciones
 
 ```bash
-python -m pytest
-ruff check .
-ruff format --check .
-lint-imports
-git diff --check
+python -m pytest        # pruebas
+ruff check .            # lint
+ruff format --check .   # formato
+lint-imports            # fronteras entre capas
 ```
 
-GitHub Actions ejecuta las mismas comprobaciones. Railway despliega desde
-`main` cuando el commit integrado las supera.
+GitHub Actions ejecuta las mismas comprobaciones y Railway despliega desde
+`main` cuando pasan.
 
-## Despliegue
+## Carpetas
 
-La imagen se define en `Dockerfile` y la política del proceso en
-`railway.toml`. El volumen se configura en Railway, no en ese fichero. La guía
-de despliegue, copias, restauración e incidentes está en
-[`docs/operations.md`](docs/operations.md).
+| Carpeta | Qué hay |
+| --- | --- |
+| `src/family_activities/domain/` | Reglas puras: edades, fechas, distancias, retención. |
+| `src/family_activities/application/` | Casos de uso y puertos. |
+| `src/family_activities/infrastructure/` | SQLite, cifrado, proveedores de IA, Telegram y agenda. |
+| `src/family_activities/presentation/` | Mensajes, comandos, botones y planificador. |
+| `config/` | Zonas, precios de IA y políticas en YAML. |
+| `tests/` | Pruebas automáticas. |
+| `docs/` | Documentación y presentación. |
 
-## Documentación
+## Documentos
 
-- [`docs/CONFIGURATION.md`](docs/CONFIGURATION.md): variables y configuración.
-- [`docs/USAGE.md`](docs/USAGE.md): alta, preguntas y envío semanal.
-- [`docs/operations.md`](docs/operations.md): operación en Railway.
-- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md): capas y persistencia.
-- [`docs/security.md`](docs/security.md): amenazas y mitigaciones.
-- [`docs/dpia.md`](docs/dpia.md): evaluación de protección de datos.
-- [`docs/system-card.md`](docs/system-card.md): uso previsto y límites.
-- [`docs/ROADMAP.md`](docs/ROADMAP.md): estado y entregas pendientes.
-
-## Licencia
-
-Consulta [`LICENSE`](LICENSE) y [`NOTICE`](NOTICE).
+| Tema | Documentos |
+| --- | --- |
+| Producto | [Constitución](docs/CONSTITUTION.md), [uso](docs/USAGE.md), [hoja de ruta](docs/ROADMAP.md) |
+| Técnica | [Arquitectura](docs/ARCHITECTURE.md), [configuración](docs/CONFIGURATION.md), [operación](docs/operations.md) |
+| Cumplimiento | [AI Act](docs/ai-act.md), [DPIA](docs/dpia.md), [seguridad](docs/security.md), [system card](docs/system-card.md) |
+| Proyecto | [Contribuir](CONTRIBUTING.md), [licencia](LICENSE), [avisos](NOTICE) |

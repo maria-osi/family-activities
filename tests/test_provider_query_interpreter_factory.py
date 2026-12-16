@@ -1,23 +1,23 @@
 import pytest
 
-from family_culture_bot.domain.activity_question import AreaMap
-from family_culture_bot.domain.llm_provider import LlmProvider
-from family_culture_bot.infrastructure.anthropic.claude_query_interpreter import (
+from family_activities.domain.activity_question import AreaMap
+from family_activities.domain.llm_provider import LlmProvider
+from family_activities.infrastructure.anthropic.claude_query_interpreter import (
     ClaudeQueryInterpreter,
 )
-from family_culture_bot.infrastructure.gemini.gemini_query_interpreter import (
+from family_activities.infrastructure.gemini.gemini_query_interpreter import (
     GeminiQueryInterpreter,
 )
-from family_culture_bot.infrastructure.groq.groq_query_interpreter import (
+from family_activities.infrastructure.groq.groq_query_interpreter import (
     GroqQueryInterpreter,
 )
-from family_culture_bot.infrastructure.interpreter.local_query_interpreter import (
+from family_activities.infrastructure.interpreter.local_query_interpreter import (
     LocalQueryInterpreter,
 )
-from family_culture_bot.infrastructure.llm.provider_query_interpreter_factory import (
+from family_activities.infrastructure.llm.provider_query_interpreter_factory import (
     ProviderQueryInterpreterFactory,
 )
-from family_culture_bot.infrastructure.openai.openai_query_interpreter import (
+from family_activities.infrastructure.openai.openai_query_interpreter import (
     OpenAIQueryInterpreter,
 )
 

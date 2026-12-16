@@ -2,14 +2,14 @@ from datetime import date
 
 import pytest
 
-from family_culture_bot.domain.activity_question import (
+from family_activities.domain.activity_question import (
     ActivityQuestion,
     AreaMap,
     ClarificationReason,
     QuestionClarification,
 )
-from family_culture_bot.domain.errors import DomainError, ErrorKind
-from family_culture_bot.domain.interpret_activity_question import (
+from family_activities.domain.errors import DomainError, ErrorKind
+from family_activities.domain.interpret_activity_question import (
     interpret_activity_question,
     interpret_activity_question_phrases,
 )

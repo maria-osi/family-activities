@@ -2,7 +2,7 @@
 
 ## Objetivo
 
-Family Culture Bot ayuda a familias a encontrar actividades culturales infantiles adecuadas. Se considera exitoso cuando ofrece resultados futuros y verificables que respetan la ubicación, las edades, las fechas y el presupuesto configurados.
+Family activities ayuda a familias a encontrar actividades culturales infantiles adecuadas. Se considera exitoso cuando ofrece resultados futuros y verificables que respetan la ubicación, las edades, las fechas y el presupuesto configurados.
 
 ## Alcance
 

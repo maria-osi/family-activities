@@ -7,9 +7,9 @@ from pathlib import Path
 
 import pytest
 
-from family_culture_bot.application import answer_activity_question as use_case
-from family_culture_bot.application.advise_activity_question import ActivityAdvice
-from family_culture_bot.application.answer_activity_question import (
+from family_activities.application import answer_activity_question as use_case
+from family_activities.application.advise_activity_question import ActivityAdvice
+from family_activities.application.answer_activity_question import (
     ChatAnswerKind,
     ClarificationRequest,
     ClarificationTopic,
@@ -18,29 +18,29 @@ from family_culture_bot.application.answer_activity_question import (
     QueryInterpreterFailure,
     answer_activity_question,
 )
-from family_culture_bot.application.compose_chat_answer import (
+from family_activities.application.compose_chat_answer import (
     AI_INTERPRETATION_NOTICE,
     AI_UNAVAILABLE_NOTICE,
 )
-from family_culture_bot.application.find_cultural_activities import (
+from family_activities.application.find_cultural_activities import (
     ActivitySearchResult,
     ActivitySourceError,
     CulturalActivitySummary,
 )
-from family_culture_bot.application.find_family_search_profile import (
+from family_activities.application.find_family_search_profile import (
     FamilyProfileSummary,
 )
-from family_culture_bot.application.rich_message import RichMessage
-from family_culture_bot.application.send_weekly_recommendations import (
+from family_activities.application.rich_message import RichMessage
+from family_activities.application.send_weekly_recommendations import (
     MessageDeliveryError,
 )
-from family_culture_bot.infrastructure.interpreter.local_query_interpreter import (
+from family_activities.infrastructure.interpreter.local_query_interpreter import (
     LocalQueryInterpreter,
 )
-from family_culture_bot.infrastructure.profiles.yaml_area_map_reader import (
+from family_activities.infrastructure.profiles.yaml_area_map_reader import (
     YamlAreaMapReader,
 )
-from family_culture_bot.infrastructure.sources.madrid_activity_source import (
+from family_activities.infrastructure.sources.madrid_activity_source import (
     MadridActivitySource,
 )
 

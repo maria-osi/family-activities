@@ -6,24 +6,24 @@ from pathlib import Path
 
 import pytest
 
-from family_culture_bot.application.answer_activity_question import (
+from family_activities.application.answer_activity_question import (
     ClarificationRequest,
     ClarificationTopic,
     InterpretedActivityQuestion,
     QueryInterpreterError,
     QueryInterpreterFailure,
 )
-from family_culture_bot.domain.activity_question import (
+from family_activities.domain.activity_question import (
     AreaMap,
     normalize_question_text,
 )
-from family_culture_bot.infrastructure.groq.groq_query_interpreter import (
+from family_activities.infrastructure.groq.groq_query_interpreter import (
     DEFAULT_GROQ_MODEL,
 )
-from family_culture_bot.infrastructure.interpreter.local_query_interpreter import (
+from family_activities.infrastructure.interpreter.local_query_interpreter import (
     LocalQueryInterpreter,
 )
-from family_culture_bot.infrastructure.profiles.yaml_area_map_reader import (
+from family_activities.infrastructure.profiles.yaml_area_map_reader import (
     YamlAreaMapReader,
 )
 

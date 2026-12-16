@@ -1,4 +1,4 @@
-from family_culture_bot.application.publish_bot_description import (
+from family_activities.application.publish_bot_description import (
     BOT_DESCRIPTION,
     BOT_SHORT_DESCRIPTION,
     MAX_DESCRIPTION_LENGTH,

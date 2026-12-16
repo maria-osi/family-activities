@@ -21,4 +21,4 @@ RUN chmod 0755 /usr/local/bin/docker-entrypoint.sh
 # El volumen de Railway llega montado en /data con dueño root. El entrypoint
 # arranca como root solo para dar permisos a /data y baja al usuario `bot`.
 ENTRYPOINT ["docker-entrypoint.sh"]
-CMD ["python", "-m", "family_culture_bot"]
+CMD ["python", "-m", "family_activities"]

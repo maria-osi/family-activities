@@ -5,13 +5,13 @@ from http.client import HTTPException
 import pytest
 from provider_interpreter_support import Network
 
-from family_culture_bot.application.answer_activity_question import (
+from family_activities.application.answer_activity_question import (
     InterpretedActivityQuestion,
     QueryInterpreterError,
     QueryInterpreterFailure,
 )
-from family_culture_bot.domain.activity_question import AreaMap
-from family_culture_bot.infrastructure.openai.openai_query_interpreter import (
+from family_activities.domain.activity_question import AreaMap
+from family_activities.infrastructure.openai.openai_query_interpreter import (
     DEFAULT_OPENAI_MODEL,
     OpenAIQueryInterpreter,
 )

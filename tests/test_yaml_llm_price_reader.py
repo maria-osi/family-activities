@@ -3,10 +3,10 @@ from pathlib import Path
 
 import pytest
 
-from family_culture_bot.domain.errors import DomainError
-from family_culture_bot.domain.llm_provider import LlmProvider
-from family_culture_bot.domain.llm_usage_cost import LlmPrice
-from family_culture_bot.infrastructure.profiles.yaml_llm_price_reader import (
+from family_activities.domain.errors import DomainError
+from family_activities.domain.llm_provider import LlmProvider
+from family_activities.domain.llm_usage_cost import LlmPrice
+from family_activities.infrastructure.profiles.yaml_llm_price_reader import (
     YamlLlmPriceReader,
 )
 

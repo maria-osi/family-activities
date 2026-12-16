@@ -10,18 +10,18 @@ from datetime import date
 import pytest
 from provider_interpreter_support import Network
 
-from family_culture_bot.application.answer_activity_question import (
+from family_activities.application.answer_activity_question import (
     ClarificationRequest,
     ClarificationTopic,
     QueryInterpreterError,
     QueryInterpreterFailure,
 )
-from family_culture_bot.domain.activity_question import AreaMap
-from family_culture_bot.infrastructure.interpreter.http_query_interpreter import (
+from family_activities.domain.activity_question import AreaMap
+from family_activities.infrastructure.interpreter.http_query_interpreter import (
     MAX_OUTPUT_TOKENS,
     MAX_QUESTION_CHARS,
 )
-from family_culture_bot.infrastructure.openai.openai_query_interpreter import (
+from family_activities.infrastructure.openai.openai_query_interpreter import (
     OpenAIQueryInterpreter,
 )
 
@@ -137,10 +137,10 @@ def _free_network(answer: object) -> Network:
 def _candidate(title: str):
     from datetime import time
 
-    from family_culture_bot.application.advise_activity_question import (
+    from family_activities.application.advise_activity_question import (
         AdvisorCandidate,
     )
-    from family_culture_bot.application.find_cultural_activities import (
+    from family_activities.application.find_cultural_activities import (
         CulturalActivitySummary,
     )
 

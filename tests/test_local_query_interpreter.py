@@ -2,19 +2,19 @@ from datetime import date
 
 import pytest
 
-from family_culture_bot.application.answer_activity_question import (
+from family_activities.application.answer_activity_question import (
     ClarificationRequest,
     ClarificationTopic,
     InterpretedActivityQuestion,
     QueryInterpreter,
 )
-from family_culture_bot.domain.activity_question import (
+from family_activities.domain.activity_question import (
     ActivityQuestion,
     AreaMap,
     ClarificationReason,
     QuestionClarification,
 )
-from family_culture_bot.infrastructure.interpreter.local_query_interpreter import (
+from family_activities.infrastructure.interpreter.local_query_interpreter import (
     LocalQueryInterpreter,
     map_activity_question_result,
 )

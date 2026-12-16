@@ -7,11 +7,11 @@ from types import SimpleNamespace
 
 import pytest
 
-from family_culture_bot import __main__ as root
-from family_culture_bot.application.compose_chat_answer import ChatGuide
-from family_culture_bot.application.find_chat_step import ChatStep
-from family_culture_bot.infrastructure.sqlite.database import DatabaseError
-from family_culture_bot.presentation.telegram.telegram_updates import (
+from family_activities import __main__ as root
+from family_activities.application.compose_chat_answer import ChatGuide
+from family_activities.application.find_chat_step import ChatStep
+from family_activities.infrastructure.sqlite.database import DatabaseError
+from family_activities.presentation.telegram.telegram_updates import (
     TelegramTokenRejectedError,
 )
 
@@ -589,8 +589,8 @@ def test_usage_reaches_local_log_and_langfuse_when_configured(
 ) -> None:
     import sqlite3
 
-    from family_culture_bot.application.llm_usage_recorder import LlmUsage
-    from family_culture_bot.domain.llm_provider import LlmProvider
+    from family_activities.application.llm_usage_recorder import LlmUsage
+    from family_activities.domain.llm_provider import LlmProvider
 
     seen: list[LlmUsage] = []
 
@@ -625,8 +625,8 @@ def test_usage_reaches_only_the_local_log_without_langfuse(
 ) -> None:
     import sqlite3
 
-    from family_culture_bot.application.llm_usage_recorder import LlmUsage
-    from family_culture_bot.domain.llm_provider import LlmProvider
+    from family_activities.application.llm_usage_recorder import LlmUsage
+    from family_activities.domain.llm_provider import LlmProvider
 
     built = capture_factory(monkeypatch)
 

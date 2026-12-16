@@ -1,4 +1,4 @@
-# Family Culture Bot
+# Family activities
 
 Bot de Telegram configurable para encontrar actividades culturales infantiles a partir de las preferencias de cada familia.
 
@@ -22,7 +22,7 @@ Objetivo, alcance y principios: [docs/CONSTITUTION.md](docs/CONSTITUTION.md).
 
 Instala el paquete y el extra `dev` en un entorno virtual con Python 3.12 o posterior. Sigue las instrucciones del [README](README.md#arranque). Ejecuta las comprobaciones desde la raíz del repositorio con el entorno activo.
 
-- Arranque local: `python -m family_culture_bot`.
+- Arranque local: `python -m family_activities`.
 - Pruebas: `python -m pytest`.
 - Lint: `ruff check .`.
 - Formato: `ruff format --check .`.

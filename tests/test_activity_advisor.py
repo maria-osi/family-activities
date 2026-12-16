@@ -4,28 +4,28 @@ from datetime import date, time
 import pytest
 from provider_interpreter_support import Network
 
-from family_culture_bot.application.advise_activity_question import (
+from family_activities.application.advise_activity_question import (
     ActivityAdvice,
     AdvisorCandidate,
 )
-from family_culture_bot.application.answer_activity_question import (
+from family_activities.application.answer_activity_question import (
     QueryInterpreterError,
     QueryInterpreterFailure,
 )
-from family_culture_bot.application.find_cultural_activities import (
+from family_activities.application.find_cultural_activities import (
     CulturalActivitySummary,
 )
-from family_culture_bot.domain.activity_question import AreaMap
-from family_culture_bot.infrastructure.anthropic.claude_query_interpreter import (
+from family_activities.domain.activity_question import AreaMap
+from family_activities.infrastructure.anthropic.claude_query_interpreter import (
     ClaudeQueryInterpreter,
 )
-from family_culture_bot.infrastructure.gemini.gemini_query_interpreter import (
+from family_activities.infrastructure.gemini.gemini_query_interpreter import (
     GeminiQueryInterpreter,
 )
-from family_culture_bot.infrastructure.groq.groq_query_interpreter import (
+from family_activities.infrastructure.groq.groq_query_interpreter import (
     GroqQueryInterpreter,
 )
-from family_culture_bot.infrastructure.openai.openai_query_interpreter import (
+from family_activities.infrastructure.openai.openai_query_interpreter import (
     OpenAIQueryInterpreter,
 )
 
