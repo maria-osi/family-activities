@@ -247,11 +247,13 @@ export function formatReviewNotes({ reviewDecision, reviews = [], comments = [],
   return `${lines.join("\n").trim()}\n`;
 }
 
-export const ROUND_FIRST_LINE = /^<!-- (Ronda [1-9]|Cierre) -->[ \t]*$/;
+// Primera línea de un comentario de ronda o de cierre: rondas 1 a 7, el máximo del ciclo.
+export const ROUND_FIRST_LINE = /^<!-- (Ronda [1-7]|Cierre) -->[ \t]*$/;
+
+const firstCommentLine = (text) => normalize(text ?? "").trim().split("\n")[0] ?? "";
 
 export function roundMark(body) {
-  const first = normalize(body ?? "").trim().split("\n")[0] ?? "";
-  return first.match(ROUND_FIRST_LINE)?.[1] ?? null;
+  return firstCommentLine(body).match(ROUND_FIRST_LINE)?.[1] ?? null;
 }
 
 // Una cuenta automática: en GitHub, type Bot o login acabado en [bot]; en GitLab, las de tokens de proyecto o grupo.
@@ -290,11 +292,11 @@ export function taskBlock(tasks, id) {
 
 // La ronda declarada en el bloque de una task («- **Ronda:** 1» o «Ronda 1»), o null si no consta.
 export function taskRound(block) {
-  const match = normalize(block ?? "").match(/(?:\*\*Ronda:\*\*|\bRonda:?)\s*(0|[1-9]|cierre)\b/i);
+  const match = normalize(block ?? "").match(/(?:\*\*Ronda:\*\*|\bRonda:?)\s*(0|[1-7]|cierre)\b/i);
   return match ? match[1].toLowerCase() : null;
 }
 
-const PLAN_ROUND_HEADING = /^### Ronda (0|[1-9]|cierre)\b/i;
+const PLAN_ROUND_HEADING = /^### Ronda (0|[1-7]|cierre)\b/i;
 
 const PLAN_SHARED_FOR_AUDIENCE = {
   code: new Set([
@@ -367,8 +369,8 @@ function parsePlanAudience(value) {
 
 // Lo que pide `read`: el cuerpo entero, una sección, varias (con su encabezado) o el bloque de una task.
 export function readParts(body, { section, task, round, audience } = {}) {
-  if (round !== undefined && !/^(?:0|[1-9]|cierre)$/i.test(String(round))) {
-    throw new IssueSpecError("--round tiene que ser 0, de 1 a 9 o cierre.", 1);
+  if (round !== undefined && !/^(?:0|[1-7]|cierre)$/i.test(String(round))) {
+    throw new IssueSpecError("--round tiene que ser 0, de 1 a 7 o cierre.", 1);
   }
   if (!section && !task && round === undefined) return normalize(body);
   const parsed = parseBody(body);
@@ -403,7 +405,7 @@ export function readParts(body, { section, task, round, audience } = {}) {
   return parts.join("\n\n");
 }
 
-// Resumen compacto para el orquestador: estado, huella, recuento de casillas y primera task sin marcar.
+// Resumen compacto para el orquestador: estado, huella, recuento de casillas, primera task sin marcar y la de cada agente.
 export function formatStatus(body) {
   const parsed = parseBody(body);
   const huella = hashTop(parsed.top);
@@ -414,23 +416,34 @@ export function formatStatus(body) {
     .filter((block) => /^\s*- \[[ xX]\] \*\*TASK-\d+:\*\*/.test(block));
   let checked = 0;
   let next = "ninguna";
+  const byAgent = new Map();
   for (const block of blocks) {
     const match = block.match(/^\s*- \[([ xX])\] \*\*(TASK-\d+):\*\*\s*(.*)$/m);
     if (!match) continue;
     if (match[1].toLowerCase() === "x") {
       checked += 1;
-    } else if (next === "ninguna") {
-      const agent = block.match(/\*\*Agente:\*\*\s*`([^`]+)`/)?.[1];
-      const round = taskRound(block);
+      continue;
+    }
+    const agent = block.match(/\*\*Agente:\*\*\s*`([^`]+)`/)?.[1];
+    const round = taskRound(block);
+    if (next === "ninguna") {
       const meta = [agent, round ? `ronda ${round}` : null].filter(Boolean).join(", ");
       next = `${match[2]}${meta ? ` (${meta})` : ""}: ${match[3].trim()}`;
     }
+    if (agent && !byAgent.has(agent)) byAgent.set(agent, `${agent} ${match[2]}${round ? ` (ronda ${round})` : ""}`);
   }
-  return [`Estado: ${state}`, `Huella: ${huella}`, `Tasks: ${checked}/${blocks.length} marcadas`, `Siguiente: ${next}`].join("\n");
+  const perAgent = byAgent.size ? [...byAgent.values()].join(", ") : "ninguna";
+  return [
+    `Estado: ${state}`,
+    `Huella: ${huella}`,
+    `Tasks: ${checked}/${blocks.length} marcadas`,
+    `Siguiente: ${next}`,
+    `Por agente: ${perAgent}`,
+  ].join("\n");
 }
 
 // Tasks marcadas que no figuran en ninguna línea «Tasks:». Las de la fase Pull request (agente `orquestador`,
-// o `manage-*` en issues anteriores a quitar esos agentes) no son del ciclo.
+// o `manage-*` en issues anteriores a quitar esos agentes) y las de ronda 0 (fase de preparación) no son del ciclo.
 export function untracedTasks(tasks, notes) {
   const traced = new Set(
     notes
@@ -443,7 +456,8 @@ export function untracedTasks(tasks, notes) {
     .flatMap((block) => {
       const id = block.match(/^\s*- \[[xX]\] \*\*(TASK-\d+):\*\*/)?.[1];
       const fromPullRequest = /\*\*Agente:\*\*\s*`(?:manage-|orquestador`)/.test(block);
-      return id && !fromPullRequest && !traced.has(id) ? [id] : [];
+      const fromPreparation = taskRound(block) === "0";
+      return id && !fromPullRequest && !fromPreparation && !traced.has(id) ? [id] : [];
     });
 }
 
@@ -631,7 +645,7 @@ function parseArgs(args) {
   const [command, number, ...rest] = args;
   if (!command || !/^\d+$/.test(number ?? "")) {
     throw new IssueSpecError(
-      "Uso: can-edit N | status N [--revision] | read N [--revision] [--section top|spec|plan|tasks[,…]] [--task TASK-NN] [--round 0|1..9|cierre] [--audience code|tests|concept|cierre] | top-hash N [--revision] | write N --expect-top H [--revision] [--spec F] [--plan F] [--tasks F] [--reset-tasks] | tick N TASK-NN [TASK-NN …] --expect-top H [--revision] | close-round N F [TASK-NN …] [--expect-top H] [--revision] | state N Borrador|Implementada|Fallida --expect-top H [--revision] | comment N F | rounds N [--revision] [--since-close] [--accept LOGINS] | trace N [--revision] [--accept LOGINS] | reviews N [--accept LOGINS] [--simple] [--summary] | revision N F",
+      "Uso: can-edit N | status N [--revision] | read N [--revision] [--section top|spec|plan|tasks[,…]] [--task TASK-NN] [--round 0|1..7|cierre] [--audience code|tests|concept|cierre] | top-hash N [--revision] | write N --expect-top H [--revision] [--spec F] [--plan F] [--tasks F] [--reset-tasks] | tick N TASK-NN [TASK-NN …] --expect-top H [--revision] | close-round N F [TASK-NN …] [--expect-top H] [--revision] | state N Borrador|Implementada|Fallida --expect-top H [--revision] | comment N F | rounds N [--revision] [--since-close] [--accept LOGINS] | trace N [--revision] [--accept LOGINS] | reviews N [--accept LOGINS] [--simple] [--summary] | revision N F",
       1,
     );
   }
@@ -649,9 +663,19 @@ function parseArgs(args) {
 }
 
 // gh.sh lanza gh con el token del .env del proyecto, nunca con la sesión de gh.
-function gh() {
-  const script = join(dirname(fileURLToPath(import.meta.url)), "gh.sh");
-  return async (args) => (await exec("bash", [script, ...args], { maxBuffer: 8 * 1024 * 1024 })).stdout;
+export const GH_TIMEOUT = 30000;
+
+export function gh({ script = join(dirname(fileURLToPath(import.meta.url)), "gh.sh"), timeout = GH_TIMEOUT } = {}) {
+  return async (args) => {
+    try {
+      return (await exec("bash", [script, ...args], { timeout, maxBuffer: 8 * 1024 * 1024 })).stdout;
+    } catch (error) {
+      if (error.killed && error.signal === "SIGTERM" && error.code !== "ERR_CHILD_PROCESS_STDIO_MAXBUFFER") {
+        throw new IssueSpecError(`gh no respondió en ${timeout / 1000} s. Revisa la red y vuelve a lanzarlo.`);
+      }
+      throw error;
+    }
+  };
 }
 
 async function withTemporary(text, action) {
@@ -722,6 +746,13 @@ async function execute(
   const postComment = (text) => {
     if (api) return createNote(api, number, text);
     return withTemporary(text, (path) => call(["issue", "comment", number, ...repo, "--body-file", path]));
+  };
+  // La dirección del comentario recién publicado, para enlazarlo. Vacía si el forge no la da.
+  const commentUrl = async (posted) => {
+    if (!api) return String(posted ?? "").match(/https?:\/\/\S+/)?.[0] ?? "";
+    if (!posted?.id) return "";
+    const issueUrl = (await getIssue(api, number).catch(() => null))?.web_url;
+    return issueUrl ? `${issueUrl}#note_${posted.id}` : "";
   };
   // La cuenta del token: el FORGE_TOKEN del .env, con el que gh.sh lanza gh y gitlab.mjs llama a la API.
   const viewerLogin = async () => {
@@ -813,8 +844,9 @@ async function execute(
     if (isRevisionComment(text)) {
       throw new IssueSpecError("El comentario de ronda no puede ser un comentario de revisión. Usa revision.", 1);
     }
-    if (/^<!--\s*(ronda|cierre)/i.test(normalize(text).trim()) && !roundMark(text)) {
-      throw new IssueSpecError("La primera línea tiene que ser solo <!-- Ronda N -->, de 1 a 9, o <!-- Cierre -->. No se publica.", 1);
+    const first = firstCommentLine(text);
+    if (/^<!--\s*(ronda|cierre)/i.test(first) && !ROUND_FIRST_LINE.test(first)) {
+      throw new IssueSpecError("La primera línea tiene que ser solo <!-- Ronda N -->, de 1 a 7, o <!-- Cierre -->. No se publica.", 1);
     }
   };
 
@@ -902,8 +934,9 @@ async function execute(
     if (!file) throw new IssueSpecError("Indica el fichero del comentario.", 1);
     const text = await readFile(file, "utf8");
     validateComment(text);
-    await postComment(text);
-    return `Issue #${number}: comentario publicado.`;
+    const posted = await postComment(text);
+    const url = await commentUrl(posted);
+    return url ? `Issue #${number}: comentario publicado: ${url}` : `Issue #${number}: comentario publicado.`;
   }
   if (command === "rounds") {
     const all = await roundNotes(options.revision ? (await source()).id : null);

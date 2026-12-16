@@ -46,10 +46,14 @@
 
 ### Fase 3: Verificación
 
+<!-- `concept-tester` si el cambio solo toca ficheros .md que ningún test nombra: comprueba la documentación contra los escenarios. -->
+
 - [ ] **TASK-02:** Escribir o ejecutar el test del plan y la suite
   - **Agente:** `code-tester`
 
 ### Fase 4: Pull request
 
 - [ ] **TASK-03:** Generar el mensaje de commit y guardar el trozo
+  - **Agente:** `orquestador`
+- [ ] **TASK-04:** Pedir la revisión si la issue nombra revisores
   - **Agente:** `orquestador`

@@ -1,14 +1,14 @@
 ---
 name: configure-models
-description: "Elige el modelo de IA de cada agente del paquete según la suscripción de la persona y lo escribe en los archivos de los agentes. Úsala tras apm install o apm update, o cuando la persona quiera cambiar el modelo de un agente."
+description: "Elige el modelo de cada agente según la suscripción y lo escribe en sus ficheros. Úsala tras `apm install` o `apm update`, o al cambiar el modelo de un agente."
 ---
 
 ### Herramienta: CONFIGURE_MODELS
 
-- **Descripción**: Úsala para elegir, con la persona, el modelo de cada agente (`concept-developer`, `code-developer`, …). Sin esta configuración los agentes usan el modelo del chat y nada falla. Funciona con opencode, Cursor, Claude Code y Codex. En opencode, además, quita el campo `skills:` de los agentes del paquete.
+- **Descripción**: Úsala para elegir, con la persona, el modelo de cada agente (`concept-developer`, `code-developer`, …). Sin esta configuración los agentes usan el modelo del chat y nada falla. Funciona en la herramienta donde instalaste el paquete con APM. En opencode, además, quita el campo `skills:` de los agentes del paquete.
 - **Comando de Terminal**: `node "<carpeta de esta skill>/scripts/configure-models.mjs" ORDEN [OPCIONES]`, desde la raíz del repositorio git.
 
-La carpeta de esta skill es la que contiene este `SKILL.md`: en opencode, Cursor y Codex, `.agents/skills/configure-models`; en Claude Code, `${CLAUDE_SKILL_DIR}`.
+La carpeta de esta skill es la que contiene este `SKILL.md`. Rutas por herramienta: `delivery-workflow/references/tool-paths.md`.
 
 #### Especificación de Argumentos
 
@@ -46,6 +46,34 @@ Límites que debes decir:
 - Sin el MCP (necesita Node 24 o superior), di que no pudiste leer la regla y no propongas base.
 - Esta base es la de la ley. opencode aplica su propia regla de región y puede rechazar un modelo que la ley permite: el error de opencode es el que manda al arrancar el agente.
 
+#### Niveles y regla general
+
+Un solo criterio por nombre vale para las cuatro herramientas (opencode, Cursor, Claude Code y Codex). Está en `classify` de `assets/agent-profiles.json`; el script no tiene reglas por herramienta para clasificar por nivel. La distinción de familias de la segunda opinión en Cursor sí usa el nombre de la herramienta.
+
+- **Ligero**: el nombre trae una señal de velocidad (`flash`, `mini`, `haiku`, `lite`, `nano` o `fast`) o termina en `low`. El token se compara entero: `gemini` no lleva `mini`.
+- **Capacidad** (pesado, estándar y segunda opinión): el nombre trae una versión, o es un alias de la herramienta (`opus` y `sonnet` en Claude Code; `haiku` cae en ligero por su señal), y no trae señal de velocidad ni un uso que no sea chat (incrustación, audio, imagen, moderación). Un nombre de uso que no es chat no entra en ningún nivel de capacidad, aunque traiga versión.
+- Las versiones se comparan sin la fecha ni los parámetros entre corchetes: dos versiones del mismo modelo no son dos modelos.
+
+Dentro de un nivel:
+
+- Entre variantes del mismo modelo gana la de esfuerzo o velocidad más baja: `fast` y `low`, luego `medium`, luego sin sufijo, y `high`, `xhigh` y `max` al final.
+- Entre modelos de capacidad gana la versión más alta.
+- El pesado se elige primero. El estándar es el siguiente modelo de capacidad de otra base; si no hay, el mismo que el pesado.
+- Con empate, vale el orden en que la herramienta lista los modelos.
+
+#### Modelos excluidos
+
+La clave global `excluded` de `assets/agent-profiles.json` lista los modelos que la persona no quiere: ids exactos y, en opencode, `proveedor/*`. Llega vacía. Un modelo excluido no se propone ni se aplica en ningún nivel, ni como revisor ni como orquestador, aunque su proveedor tenga base declarada.
+
+- `--set` con un modelo excluido falla y la salida dice por qué.
+- Un modelo excluido que estaba guardado se sustituye por la propuesta en el siguiente `apply`, y la salida lo dice.
+- Para trabajar solo con modelos locales, excluye los proveedores remotos: en opencode, con `proveedor/*` (aquí el proveedor es el prefijo del modelo); en Cursor, Claude Code y Codex, solo con ids exactos. Un proveedor local entra por la misma regla que uno remoto y necesita base declarada; no tiene prioridad.
+- Se espera que `apm install` y `apm update` repongan el perfil: vuelve a editar la clave tras cada actualización. Es el comportamiento esperado; no se ha comprobado en este cambio.
+
+#### Modelo sin encaje
+
+Un modelo detectado que no entra en ningún nivel no se propone, y `notes` lo nombra con «no encaja en ningún nivel». Si un nivel queda sin candidatos, `notes` nombra el nivel: sus agentes heredan el del chat. Esto nunca falla. Si la lista llega vacía o la detección falla, todos los agentes heredan el del chat y las notas lo dicen.
+
 #### Esfuerzo de razonamiento
 
 Un modelo grande con el esfuerzo más alto es el más lento y el que más tokens gasta, y los proveedores lo desaconsejan como punto de partida. Por eso cada nivel de agente lleva un esfuerzo en `efforts.levels` de `agent-profiles.json`, la única fuente, y nunca `xhigh` ni `max` por defecto. Para cambiarlo, edita ese archivo.
@@ -58,13 +86,24 @@ Un modelo grande con el esfuerzo más alto es el más lento y el que más tokens
 
 #### Revisión de pull requests
 
-`pr-reviewer` y `pr-second-reviewer` necesitan modelos distintos. La propuesta les da dos cuando la herramienta los ofrece. Si la persona los deja iguales o sin modelo, las `notes` lo dicen: enséñalo. No es un error: `review-pr` pregunta antes de revisar con uno solo.
+`pr-second-reviewer` recibe un proveedor distinto del de `pr-reviewer`. Si la herramienta no ofrece otro proveedor que encaje, recibe otro modelo de la misma herramienta, distinto del de `pr-reviewer`. En Cursor ese otro modelo es de **familia** distinta (`composer`, `grok`, `claude`, `gpt`), no solo otro nivel de Claude. Si no queda ninguno distinto, queda sin modelo.
+
+- Cuando usa otro modelo del mismo proveedor, `notes` lo dice y avisa: la revisión doble no cambia de proveedor. Enséñalo.
+- Si la persona deja los dos iguales o sin modelo, las `notes` lo dicen: enséñalo. No es un error: `review-pr` pregunta antes de revisar con uno solo.
+
+#### Orquestador
+
+`delivery-workflow` usa el nivel ligero en las cuatro herramientas. Es una recomendación en todas, y se escribe en la skill solo donde la herramienta lo admite (Claude Code, `where: "skill"`). En las demás (`where: "chat"`) la persona lo elige en el chat de `/delivery-workflow`: díselo así. Si la skill no lleva modelo, hereda el del chat, como hoy.
 
 #### opencode
 
 - **Modelos**: salen de `opencode models`, lanzado en la raíz del proyecto, como `proveedor/modelo`. Si `opencode` no está en el PATH, en macOS se usa el comando que trae la app de escritorio (`OpenCode.app`).
 - **Varios proveedores**: la salida trae `providers` y, mientras no haya uno elegido, las propuestas van vacías. Pregunta a la persona cuál usa y repite `detect` y `apply` con `--provider`. La lista incluye los modelos gratuitos del proveedor `opencode` aunque no tenga credenciales, así que no elijas por ella.
 - **`skills:`**: `apply` lo quita de los 12 agentes del paquete en `.opencode/agents/`, haya o no modelos que escribir. opencode no precarga esas skills y envía el campo al proveedor del modelo en las peticiones `openai-compatible`; cada agente carga las skills que su texto nombra. Tras `apply`, `check-status` dice «configurado» aunque ningún agente lleve modelo. `apm install` y `apm update` reponen el campo: hay que repetir `apply`, y `check-status` lo avisa. `reset` no lo repone.
+
+#### Claude Code
+
+- **`disallowedTools:`**: `apply` lo escribe en `.claude/agents/` en los cuatro agentes del ciclo (`concept-developer`, `code-developer`, `code-tester` y `concept-tester`), haya o no modelos que escribir. Bloquea las herramientas integradas que esos agentes no usan, para que Claude Code no cargue sus esquemas en cada llamada. Las candidatas están en `tools.claude.disallowedTools` de `assets/agent-profiles.json`. En cada `apply`, de las candidatas se quitan las que nombra el cuerpo del agente o el `SKILL.md` de una skill que precarga: la palabra entera y sin «:» detrás, así que `Task: TASK-01` no cuenta. Si no queda ninguna, no se escribe la línea. `NotebookEdit` no es candidata: un proyecto con notebooks de Jupyter puede necesitarla. No va en `.apm/agents/` porque opencode envía al proveedor los campos del frontmatter que no conoce, como pasa con `skills:`. En opencode, Cursor y Codex no se escribe. `apm install` y `apm update` quitan la línea: hay que repetir `apply`, y `check-status` lo avisa. `reset` la quita.
 
 #### Reglas de Invocación Críticas
 
@@ -73,10 +112,10 @@ Un modelo grande con el esfuerzo más alto es el más lento y el que más tokens
 - **Con `--yes`**: Lanza `detect` y después `apply --yes` sin `--set`, sin preguntar nada. Muestra la tabla final. Si opencode tiene varios proveedores y ninguno guardado, sus agentes heredan el modelo del chat: dilo con las `notes`. Si falta la base de transferencia del proveedor, dilo también y no la inventes.
 - **Sin `--yes`**:
   1. Lanza `detect`. Si falla porque no hay carpeta de agentes, dile a la persona que ejecute `apm install`. Si opencode trae varios `providers` y `provider` es `null`, pregunta cuál usa y repite `detect` con `--provider`. Si `transfer.record` es `null`, resuelve antes la base del proveedor (sección «Base de transferencia del proveedor»).
-  2. Muestra una tabla por herramienta con las columnas agente, modelo (`heredar` si es `null`), esfuerzo (`—` si es `null`) y motivo (el del nivel y, si hay esfuerzo, el suyo). Debajo, las `notes`. Si la detección es `unknown`, di el motivo, que ningún agente tiene modelo propuesto y que la persona puede escribir uno a mano.
-  3. Pregunta **una vez**: «¿Los aceptas? [Enter = sí | nombre del agente para cambiarlo]». Si hay `saved`, di que son los modelos guardados.
-  4. Si responde con el nombre de un agente, pregunta su modelo. Enséñale los de la lista detectada y acepta cualquier otro escrito a mano; Enter = `inherit`. Repite la pregunta hasta que acepte.
-  5. Lanza `apply` con un `--set` por cada cambio. Si hay varias herramientas, un `apply --target T` por cada una, con solo sus cambios, y las que no cambian con un `apply` sin `--set`. Muestra la tabla final con lo que devuelve el script.
+  2. Muestra una tabla por herramienta con las columnas agente, modelo (`heredar` si es `null`), esfuerzo (`—` si es `null`) y motivo (el del nivel y, si hay esfuerzo, el suyo). Si la salida trae `skills`, añade una última fila «orquestador» con su modelo, esfuerzo y motivo: es el modelo del chat de `/delivery-workflow`. Con `where: "chat"` la herramienta no lo acepta en un fichero: di que es una recomendación y que la persona lo elige en el chat. Debajo, las `notes`. Si la detección es `unknown`, di el motivo, que ningún agente tiene modelo propuesto y que la persona puede escribir uno a mano.
+  3. Pregunta **una vez**: «¿Los aceptas? [Enter = sí | nombre del agente o «orquestador» para cambiarlo]». Si hay `saved`, di que son los modelos guardados.
+  4. Si responde con el nombre de un agente, pregunta su modelo. Enséñale los de la lista detectada y acepta cualquier otro escrito a mano; Enter = `inherit`. Si responde «orquestador», igual: `inherit` deja el chat con el modelo que elija la persona. Repite la pregunta hasta que acepte.
+  5. Lanza `apply` con un `--set` por cada cambio; el del orquestador es `--set delivery-workflow=MODELO` o `=inherit`. Si hay varias herramientas, un `apply --target T` por cada una, con solo sus cambios, y las que no cambian con un `apply` sin `--set`. Muestra la tabla final con lo que devuelve el script.
 - **Si la detección es `unknown`** (por ejemplo, falta `cursor-agent`): no dejes todos los agentes en «heredar» ni calcules la propuesta a mano. Si tu propia sesión conoce los modelos que admite la herramienta para subagentes, pásalos con `--target T --models id1,id2,...` en `detect` y repite la misma lista en `apply`; la propuesta y las `notes` salen igual que con una lista leída. Usa solo ids que tu sesión liste de verdad; si no tienes una lista fiable, pídesela a la persona o déjalos heredar. Los modelos salen de una lista real.
 - **Un modelo escrito a mano**: Avisa de que si la herramienta no lo reconoce, Cursor usará el modelo del chat sin decir nada, y Claude Code y opencode darán un error al llamar al agente. El script ya añade este aviso en `notes` si el modelo no está en la lista.
 - **Después de `apm install` o `apm update`**: Instalar borra las líneas `model`. Si ya hay elecciones guardadas, `apply` sin argumentos las vuelve a poner sin preguntar nada. Dilo así a la persona. Para automatizarlo en el `apm.yml` del proyecto, remite a `/setup-auto-configure-models`.

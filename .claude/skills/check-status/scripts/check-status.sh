@@ -3,6 +3,18 @@
 
 set -euo pipefail
 
+# --gates (repetible) añade las compuertas de constitución y documentación. Otro argumento falla antes de nada.
+gates=no
+for arg in "$@"; do
+  case "$arg" in
+    --gates) gates=yes ;;
+    *)
+      echo "Argumento no válido: ${arg}. Uso: check-status.sh [--gates]" >&2
+      exit 2
+      ;;
+  esac
+done
+
 root=$(git rev-parse --show-toplevel 2>/dev/null) || {
   echo "No es un repositorio git." >&2
   exit 1
@@ -112,6 +124,227 @@ list_changes() {
       echo "  ${label}  ${path}"
     fi
   done <<<"$changes"
+}
+
+# Fichero .env del proyecto. En un worktree, el de la copia principal.
+project_env_file() {
+  local file="${root}/.env" common
+  if [[ -f "$file" ]]; then
+    printf '%s' "$file"
+    return
+  fi
+  common=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || return 0
+  if [[ "$(basename "$common")" == .git && -f "$(dirname "$common")/.env" ]]; then
+    printf '%s' "$(dirname "$common")/.env"
+  fi
+}
+
+# Valor de NAME en un .env. Vacío si no está. No escribe el valor.
+dotenv_value() {
+  local file=$1 name=$2 line value
+  line=$(grep -E "^[[:space:]]*(export[[:space:]]+)?${name}[[:space:]]*=" "$file" | tail -n 1) || true
+  value=${line#*=}
+  value=${value%$'\r'}
+  value=$(sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//' <<<"$value")
+  if [[ "$value" =~ ^\"([^\"]*)\"([[:space:]]+#.*)?$ || "$value" =~ ^\'([^\']*)\'([[:space:]]+#.*)?$ ]]; then
+    value=${BASH_REMATCH[1]}
+  else
+    value=$(sed -E 's/[[:space:]]+#.*$//' <<<"$value")
+  fi
+  printf '%s' "$value"
+}
+
+# Config de usuario de la herramienta activa. No se escribe.
+context7_user_config() {
+  case "$1" in
+    opencode)
+      if [[ -n "${XDG_CONFIG_HOME:-}" ]]; then
+        printf '%s' "${XDG_CONFIG_HOME}/opencode/opencode.json"
+      else
+        printf '%s' "${HOME}/.config/opencode/opencode.json"
+      fi
+      ;;
+    claude) printf '%s' "${HOME}/.claude.json" ;;
+    cursor) printf '%s' "${HOME}/.cursor/mcp.json" ;;
+    codex) printf '%s' "${HOME}/.codex/config.toml" ;;
+  esac
+}
+
+# CONTEXT7_API_KEY con valor en el .env: lo dice, sin el valor.
+context7_key_line() {
+  local file value
+  file=$(project_env_file) || true
+  [[ -n "$file" ]] || return 0
+  value=$(dotenv_value "$file" CONTEXT7_API_KEY)
+  [[ -n "$value" ]] || return 0
+  echo "Context7: CONTEXT7_API_KEY está en el .env. Cárgalo antes de abrir el editor para que el servidor local la use."
+}
+
+# Servidor remoto heredado en la config de usuario de la herramienta activa. Solo lee.
+context7_remote_line() {
+  local tool=$1 file rel
+  [[ -n "$tool" ]] || return 0
+  case "$tool" in
+    opencode|claude|cursor|codex) ;;
+    *) return 0 ;;
+  esac
+  file=$(context7_user_config "$tool") || return 0
+  [[ -n "$file" && -f "$file" ]] || return 0
+  grep -qF 'https://mcp.context7.com/mcp' "$file" || return 0
+  if [[ "$file" == "${HOME}/"* ]]; then
+    rel="~/${file#"${HOME}/"}"
+  else
+    rel=$file
+  fi
+  echo "Context7 remoto: ${rel} todavía declara https://mcp.context7.com/mcp. El proyecto usa el local que instala apm. Si quieres quitar el viejo, hazlo a mano."
+}
+
+# Constitución y documentación de dependencias. Reutiliza el detect de setup-constitution y el
+# estado de setup-docs-rag. Nunca para el script: si falta Node o falla, escribe las dos líneas.
+constitution_docs_lines() {
+  local out="" first="" second=""
+  if command -v node >/dev/null 2>&1; then
+    out=$(GIT_WORKFLOW_CHECK_ROOT="$root" GIT_WORKFLOW_ACTIVE_TOOL="$active_tool" node --input-type=module -e "$(cat <<'NODE'
+import { existsSync, readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+
+const root = process.env.GIT_WORKFLOW_CHECK_ROOT ?? process.cwd();
+const skillDir = process.env.GIT_WORKFLOW_SKILL_DIR ?? "";
+const tool = process.env.GIT_WORKFLOW_ACTIVE_TOOL ?? "";
+const constitutionScript = resolve(skillDir, "../setup-constitution/scripts/setup-constitution.mjs");
+const ragScript = resolve(skillDir, "../setup-docs-rag/scripts/setup-docs-rag.mjs");
+const reason = (error) => String(error?.message ?? error).replace(/\s+/g, " ").trim();
+
+let constitutionLine;
+try {
+  if (!existsSync(constitutionScript)) throw new Error("falta la skill setup-constitution");
+  const { detectReport } = await import(pathToFileURL(constitutionScript).href);
+  const report = detectReport({ root });
+  const hasConstitution = report?.files?.constitution?.state === "existe";
+  const hasAgents = report?.files?.agents?.state === "existe";
+  if (hasConstitution && hasAgents) constitutionLine = "Constitución: hecha";
+  else {
+    const reasons = [];
+    if (!hasConstitution) reasons.push("falta docs/CONSTITUTION.md");
+    if (!hasAgents) reasons.push(existsSync(join(root, "AGENTS.md")) ? "AGENTS.md solo tiene el bloque de Context7" : "falta AGENTS.md");
+    constitutionLine = `Constitución: ausente (${reasons.join("; ")}).`;
+  }
+} catch (error) {
+  constitutionLine = `Constitución: no se pudo comprobar (${reason(error)}).`;
+}
+
+const CONTEXT7_START = "<!-- delivery-workflow:context7 -->";
+const CONTEXT7_END = "<!-- /delivery-workflow:context7 -->";
+
+function readText(path) {
+  try {
+    return readFileSync(path, "utf8");
+  } catch {
+    return null;
+  }
+}
+
+function context7Libs(text) {
+  if (text === null) return [];
+  const libs = [];
+  let from = 0;
+  while (true) {
+    const start = text.indexOf(CONTEXT7_START, from);
+    if (start === -1) break;
+    const end = text.indexOf(CONTEXT7_END, start);
+    if (end === -1) break;
+    for (const line of text.slice(start, end).split(/\r?\n/)) {
+      const match = /^\s*[-*]\s+(.+?)\s*$/.exec(line);
+      if (!match) continue;
+      let name = match[1].trim();
+      if (name.startsWith("`") && name.endsWith("`")) name = name.slice(1, -1).trim();
+      if (name) libs.push(name);
+    }
+    from = end + CONTEXT7_END.length;
+  }
+  return libs;
+}
+
+let docsLine;
+try {
+  if (!existsSync(ragScript)) throw new Error("falta la skill setup-docs-rag");
+  const rag = await import(pathToFileURL(ragScript).href);
+  const dependencies = rag.buildInventory({ root }).dependencies ?? [];
+  const libs = [
+    ...context7Libs(readText(join(root, "AGENTS.md"))),
+    ...context7Libs(readText(join(root, "CLAUDE.md"))),
+  ].map((name) => name.toLowerCase());
+  const exact = new Set(libs);
+  const python = new Set(libs.map((name) => name.replace(/[_.]+/g, "-")));
+  const missingContext7 = [];
+  for (const dep of dependencies) {
+    const name = String(dep.package);
+    const mapped = dep.ecosystem === "python" ? exact.has(name.toLowerCase()) || python.has(name.toLowerCase().replace(/[_.]+/g, "-")) : exact.has(name.toLowerCase());
+    if (!mapped && !missingContext7.includes(name)) missingContext7.push(name);
+  }
+
+  const parts = [];
+  if (missingContext7.length) parts.push(`Context7: faltan ${missingContext7.join(", ")}`);
+
+  const registered = Boolean(tool && rag.TOOLS && Object.hasOwn(rag.TOOLS, tool) && rag.docsRagRegistered(root, tool));
+  if (registered) {
+    let inventory = null;
+    let inventoryOk = false;
+    try {
+      inventory = JSON.parse(readText(join(root, ".docs-rag", "inventory.json")) ?? "");
+      inventoryOk = Boolean(inventory && typeof inventory === "object" && !Array.isArray(inventory) && inventory.packages && typeof inventory.packages === "object" && !Array.isArray(inventory.packages));
+    } catch {
+      inventoryOk = false;
+    }
+    if (!inventoryOk) {
+      if (dependencies.length) parts.push(`RAG: faltan ${dependencies.map((dep) => dep.package).join(", ")} (sin inventario válido)`);
+    } else {
+      const missingRag = [];
+      const staleRag = [];
+      for (const dep of dependencies) {
+        const entry = inventory.packages[`${dep.ecosystem}:${dep.package}`];
+        if (!entry) {
+          if (!missingRag.includes(dep.package)) missingRag.push(dep.package);
+          continue;
+        }
+        if (dep.version && String(entry.version ?? "") !== String(dep.version)) {
+          staleRag.push({ package: dep.package, version: dep.version, inventory: entry.version ?? "sin versión" });
+        }
+      }
+      const ragParts = [];
+      if (missingRag.length) ragParts.push(`faltan ${missingRag.join(", ")}`);
+      if (staleRag.length) ragParts.push(`desfasadas ${staleRag.map((item) => `${item.package} (proyecto ${item.version}, inventario ${item.inventory})`).join(", ")}`);
+      if (ragParts.length) parts.push(`RAG: ${ragParts.join("; ")}`);
+    }
+  }
+
+  docsLine = parts.length ? `Documentación: desfasada. ${parts.join(". ")}.` : "Documentación: al día.";
+} catch (error) {
+  docsLine = `Documentación: no se pudo comprobar (${reason(error)}).`;
+}
+
+process.stdout.write(`${constitutionLine}\n${docsLine}\n`);
+NODE
+)" 2>/dev/null) || out=""
+  fi
+  if [[ "$out" == *$'\n'* ]]; then
+    first=${out%%$'\n'*}
+    second=${out#*$'\n'}
+    second=${second%%$'\n'*}
+  else
+    first=$out
+  fi
+  echo "${first:-Constitución: no se pudo comprobar (falta Node o falló el script).}"
+  echo "${second:-Documentación: no se pudo comprobar (falta Node o falló el script).}"
+}
+
+# Hooks de git de commit-changes. Nunca para el script: si algo falla, se dice y se sigue.
+hooks_line() {
+  local script state=""
+  script="$(dirname "${BASH_SOURCE[0]}")/../../commit-changes/scripts/install-git-hooks.sh"
+  [[ -f "$script" ]] && state=$(bash "$script" --status 2>/dev/null) || state=""
+  echo "Hooks de git: ${state:-no se pudo comprobar (falta la skill commit-changes)}"
 }
 
 branch=$(git symbolic-ref --quiet --short HEAD 2>/dev/null || git rev-parse --short HEAD)
@@ -273,6 +506,8 @@ elif [[ "$forge" == github ]]; then
   fi
 fi
 
+context7_key_line
+
 if ! command -v node >/dev/null 2>&1; then
   echo "Node: no instalado. Hace falta Node 24 o superior."
 else
@@ -284,7 +519,14 @@ else
   fi
 fi
 
-if command -v opencode >/dev/null 2>&1; then
+export GIT_WORKFLOW_SKILL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+active_tool=""
+detect_tool_script="$(dirname "${BASH_SOURCE[0]}")/../../configure-models/scripts/detect-active-tool.mjs"
+if command -v node >/dev/null 2>&1 && [[ -f "$detect_tool_script" ]]; then
+  active_tool=$(node "$detect_tool_script" --root "$root" 2>/dev/null) || active_tool=""
+fi
+
+if [[ "$active_tool" == opencode ]] && command -v opencode >/dev/null 2>&1; then
   if opencode_raw=$(opencode --version 2>/dev/null) &&
     [[ "$opencode_raw" =~ ([0-9]+)\.([0-9]+)\.([0-9]+) ]]; then
     opencode_version="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.${BASH_REMATCH[3]}"
@@ -298,13 +540,42 @@ if command -v opencode >/dev/null 2>&1; then
   fi
 fi
 
+hooks_line
+
+# Reglas del ciclo: si el hook de reglas está registrado en la herramienta activa. Nunca para el script.
+rules_script="$(dirname "${BASH_SOURCE[0]}")/rules-status.mjs"
+rules=""
+if [[ -f "$rules_script" ]] && command -v node >/dev/null 2>&1; then
+  rules=$(node "$rules_script" --root "$root" --tool "$active_tool" 2>/dev/null) || rules=""
+fi
+echo "Reglas: ${rules:-no se pudo comprobar (falta Node o el script rules-status.mjs)}"
+if [[ "$gates" == yes ]]; then
+  constitution_docs_lines
+  # RAG del proyecto: solo con --gates y con .docs-rag/inventory.json en la raíz. Nunca para el script.
+  if [[ -f "$root/.docs-rag/inventory.json" ]]; then
+    rag_script="$(dirname "${BASH_SOURCE[0]}")/rag-status.mjs"
+    if command -v node >/dev/null 2>&1 && [[ -f "$rag_script" ]]; then
+      rag=$(node "$rag_script" --root "$root" 2>/dev/null) || rag=""
+    else
+      rag=""
+    fi
+    echo "RAG del proyecto: ${rag:-no se pudo comprobar (falta Node o el script rag-status.mjs)}"
+  fi
+fi
+
 # Modelos de los agentes. Nunca para el script: si algo falla, se dice y se sigue.
 models_script="$(dirname "${BASH_SOURCE[0]}")/../../configure-models/scripts/configure-models.mjs"
 models=""
 if [[ -f "$models_script" ]] && command -v node >/dev/null 2>&1; then
-  models=$(node "$models_script" status 2>/dev/null) || models=""
+  if [[ -n "$active_tool" ]]; then
+    models=$(node "$models_script" status --target "$active_tool" 2>/dev/null) || models=""
+  else
+    models=$(node "$models_script" status 2>/dev/null) || models=""
+  fi
 fi
 echo "Modelos: ${models:-no se pudo comprobar (falta Node o la skill configure-models)}"
+
+context7_remote_line "$active_tool"
 
 if upstream=$(git rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null); then
   counts=$(git rev-list --left-right --count "HEAD...${upstream}")
