@@ -35,3 +35,24 @@ El proyecto usa el modo simple. Se trabaja directamente en `staging`, que es la 
 ## Idioma
 
 La documentación, los commits y las respuestas se escriben en español. Los identificadores del código y las claves de configuración se escriben en inglés.
+
+<!-- delivery-workflow:context7 -->
+## Context7
+
+Antes de escribir código o configuración con estas librerías, consulta su documentación actual con Context7 (use context7) y respeta la versión que usa el proyecto:
+
+- Python (incluido sqlite3)
+- PyYAML
+- cryptography
+- pytest
+- ruff
+- import-linter
+- Telegram Bot API
+- OpenAI API
+- Anthropic API
+- Gemini API
+- Groq API
+- Langfuse
+
+Context7 envía el nombre de la librería y la pregunta a un servicio de terceros: no incluyas secretos, datos personales ni código privado en una consulta.
+<!-- /delivery-workflow:context7 -->
