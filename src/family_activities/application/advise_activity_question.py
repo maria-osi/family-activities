@@ -64,7 +64,7 @@ def _spread_by_day(
     """Reparte el cupo entre los días, para que no lo copen los primeros."""
     by_day: dict[date, list[CulturalActivitySummary]] = {}
     for activity in activities:
-        by_day.setdefault(activity.start_date, []).append(activity)
+        by_day.setdefault(activity.day, []).append(activity)
     spread: list[CulturalActivitySummary] = []
     depth = 0
     while len(spread) < limit and any(len(day) > depth for day in by_day.values()):
@@ -72,7 +72,7 @@ def _spread_by_day(
             if depth < len(day) and len(spread) < limit:
                 spread.append(day[depth])
         depth += 1
-    return tuple(sorted(spread, key=lambda activity: activity.start_date))
+    return tuple(sorted(spread, key=lambda activity: activity.day))
 
 
 def answer_free_question(
@@ -129,7 +129,9 @@ def answer_free_question(
             _LOGGER.warning("event=advisor_unknown_activity")
         elif activity not in chosen:
             chosen.append(activity)
-    sender.send_message(
-        chat_id, compose_free_answer(advice.text, tuple(chosen[:MAX_RECOMMENDED]))
+    # Las de edad sin confirmar van juntas y al final, como en cualquier respuesta.
+    recommended = sorted(
+        chosen[:MAX_RECOMMENDED], key=lambda activity: activity.age_unconfirmed
     )
+    sender.send_message(chat_id, compose_free_answer(advice.text, tuple(recommended)))
     return ChatAnswerKind.FREE_ANSWER

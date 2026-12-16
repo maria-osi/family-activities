@@ -411,9 +411,7 @@ _WEEKDAYS = ("lun", "mar", "mié", "jue", "vie", "sáb", "dom")
 
 def _format_candidate(candidate: AdvisorCandidate) -> str:
     activity = candidate.activity
-    when = (
-        f"{_WEEKDAYS[activity.start_date.weekday()]} {activity.start_date.isoformat()}"
-    )
+    when = f"{_WEEKDAYS[activity.day.weekday()]} {activity.day.isoformat()}"
     if activity.start_time is not None:
         when += f" {activity.start_time:%H:%M}"
     if activity.is_free:

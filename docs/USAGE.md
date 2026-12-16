@@ -46,6 +46,17 @@ perfil solo en esa pregunta. Si la pregunta menciona años pero el local no sabe
 leerlos, y la familia tiene IA activa, se consulta a la IA; si falla, se conserva
 la respuesta local con las franjas del perfil.
 
+Si la agenda dirige una actividad a «Niños» o «Familias» pero no dice la edad, el
+bot la muestra al final, bajo «Para familias, edad sin confirmar». Si no dice ni la
+edad ni ese público, la descarta cuando la búsqueda pide una edad.
+
+Una actividad que ya había empezado aparece si se celebra alguno de los días
+pedidos, según los días de la semana y las fechas excluidas que publica la agenda.
+Sale una sola vez, en el primer día que coincide, detrás de las que empiezan ese día
+en la misma zona. Si la agenda no publica los días de la semana, solo cuenta el día
+de inicio. Al guardarla en `/agenda` queda con el día mostrado. Estas reglas valen
+también para el modo libre y el envío semanal.
+
 ### Modo libre
 
 Cuando ni el intérprete local ni la IA sacan una zona o una fecha, y la familia
