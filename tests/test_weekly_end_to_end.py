@@ -456,7 +456,7 @@ def test_family_area_never_leaves_the_process(
     text = messages[0]["body"]["text"]
     # La ordenación se aplica con títulos genéricos, sin nombres de zona.
     assert text.index("Primera") < text.index("Segunda")
-    assert text.index("En tu zona") < text.index("Más lejos")
+    assert text.index("En tu distrito") < text.index("En otros distritos")
     assert "centinela" not in text.lower()
     assert len(rows(path, "delivered_activities")) == 2
     captured = capsys.readouterr()

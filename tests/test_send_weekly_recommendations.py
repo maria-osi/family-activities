@@ -518,7 +518,7 @@ def test_digest_is_sorted_by_date_and_groups_proximity_within_each_date() -> Non
     assert [text.index(title) for title in order] == sorted(
         text.index(title) for title in order
     )
-    assert text.count("En tu zona") == 2
+    assert text.count("En tu distrito") == 2
     assert "Centro" not in text.replace("Centro cultural", "")
 
 

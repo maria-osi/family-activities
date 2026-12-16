@@ -26,7 +26,11 @@ _VENUE_SYMBOL = "📍"
 _PRICE_SYMBOL = "💶"
 _AGE_SYMBOL = "👶"
 _LINK_SYMBOL = "🔗"
-_PROXIMITY_HEADINGS = ("🏠 En tu zona", "🚶 Zonas cercanas", "🚇 Más lejos")
+_PROXIMITY_HEADINGS = (
+    "🏠 En tu distrito",
+    "🚶 En distritos cercanos",
+    "🚇 En otros distritos",
+)
 
 _MONTHS = (
     "enero",

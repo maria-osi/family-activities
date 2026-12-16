@@ -36,8 +36,9 @@ aproximadas, y el bot solo acepta las que caen dentro de Madrid. Entonces
 muestra las actividades a unos 30 minutos andando (2 km en línea recta, con
 los rodeos de la calle), aunque estén en un distrito vecino. Una actividad sin
 coordenadas se descarta en esa búsqueda. Con una zona o un sitio en la pregunta
-no salen las etiquetas «En tu zona», «Zonas cercanas» y «Más lejos», que miden
-la cercanía a la casa de la familia.
+no salen las etiquetas «En tu distrito», «En distritos cercanos» y «En otros
+distritos», que comparan el distrito de la actividad con el de la familia; en la
+búsqueda por un sitio, el encabezado dice «a unos 30 minutos andando».
 
 Si la pregunta dice la edad («para niños de 10 años», «de diez años»), el
 intérprete local la lee, entre 0 y 17, y esa edad sustituye a las franjas del

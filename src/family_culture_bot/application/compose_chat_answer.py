@@ -115,16 +115,13 @@ _HELP_BUTTONS = tuple(
 )
 
 
-def _format_title(start_date: date, end_date: date) -> TextSpan:
-    if start_date == end_date:
-        return TextSpan(
-            f"Actividades del {format_activity_date(start_date)}:", bold=True
-        )
-    return TextSpan(
-        f"Actividades del {format_activity_date(start_date)} "
-        f"al {format_activity_date(end_date)}:",
-        bold=True,
-    )
+def _format_title(start_date: date, end_date: date, walking: bool) -> TextSpan:
+    title = f"Actividades del {format_activity_date(start_date)}"
+    if start_date != end_date:
+        title += f" al {format_activity_date(end_date)}"
+    if walking:
+        title += ", a unos 30 minutos andando"
+    return TextSpan(title + ":", bold=True)
 
 
 def compose_activity_answer(
@@ -136,6 +133,7 @@ def compose_activity_answer(
     partial_failure: bool = False,
     ai_interpreted: bool = False,
     ai_unavailable: bool = False,
+    walking: bool = False,
 ) -> RichMessage:
     notice = (
         (TextSpan("\n\n" + PARTIAL_FAILURE_NOTICE),)
@@ -151,7 +149,7 @@ def compose_activity_answer(
     if not activities:
         raise ValueError("Una respuesta con fichas necesita al menos una ficha.")
     message, included = format_activity_cards(
-        (_format_title(start_date, end_date),),
+        (_format_title(start_date, end_date, walking),),
         activities,
         notice=notice,
         numbered=True,

@@ -229,6 +229,7 @@ def answer_activity_question(
             end_date,
             partial_failure=partial_failure,
             ai_interpreted=ai_interpreted,
+            walking=interpreted.point is not None,
         ),
     )
     return kind
