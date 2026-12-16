@@ -764,7 +764,7 @@ class _Interpreter:
         return self.result
 
 
-def _ask_with(local, fallback, monkeypatch):
+def _ask_with(local, fallback, monkeypatch, question="algo para niños de diez años"):
     captured = {}
 
     def fake_find(source, filters, *, reference_date):
@@ -773,7 +773,7 @@ def _ask_with(local, fallback, monkeypatch):
 
     monkeypatch.setattr(use_case, "find_cultural_activities", fake_find)
     use_case.answer_activity_question(
-        "algo para niños de diez años",
+        question,
         chat_id=CHAT_ID,
         interpreter=local,
         source=Source(ActivitySearchResult((), 0)),
@@ -925,3 +925,16 @@ def test_free_mode_spreads_the_candidates_across_days() -> None:
     candidates = advisor.calls[0][1]
     assert len(candidates) == 40
     assert len({candidate.activity.start_date for candidate in candidates}) == 3
+
+
+def test_a_place_the_local_does_not_know_goes_to_the_ai(monkeypatch) -> None:
+    local = _Interpreter(InterpretedActivityQuestion(THURSDAY, THURSDAY, age_years=10))
+    ai = _Interpreter(
+        InterpretedActivityQuestion(THURSDAY, THURSDAY, point=(40.419, -3.693))
+    )
+
+    _ask_with(
+        local, ai, monkeypatch, question="el sabado voy a cibeles, habra algo cerca?"
+    )
+
+    assert ai.calls == 1
