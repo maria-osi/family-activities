@@ -10,28 +10,28 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from family_culture_bot import __main__ as root
-from family_culture_bot.application.find_cultural_activities import (
+from family_activities import __main__ as root
+from family_activities.application.find_cultural_activities import (
     ActivitySearchResult,
     CulturalActivitySummary,
 )
-from family_culture_bot.application.profile_defaults import ProfileDefaults
-from family_culture_bot.application.send_weekly_recommendations import (
+from family_activities.application.profile_defaults import ProfileDefaults
+from family_activities.application.send_weekly_recommendations import (
     MessageDeliveryError,
 )
-from family_culture_bot.application.send_weekly_to_families import (
+from family_activities.application.send_weekly_to_families import (
     send_weekly_to_families,
 )
-from family_culture_bot.domain.family_account import FamilyAccount, FamilyState
-from family_culture_bot.infrastructure.sqlite.database import SqliteDatabase
-from family_culture_bot.infrastructure.sqlite.delivery_log import SqliteDeliveryLog
-from family_culture_bot.infrastructure.sqlite.family_accounts import (
+from family_activities.domain.family_account import FamilyAccount, FamilyState
+from family_activities.infrastructure.sqlite.database import SqliteDatabase
+from family_activities.infrastructure.sqlite.delivery_log import SqliteDeliveryLog
+from family_activities.infrastructure.sqlite.family_accounts import (
     SqliteFamilyAccounts,
 )
-from family_culture_bot.infrastructure.telegram.telegram_message_sender import (
+from family_activities.infrastructure.telegram.telegram_message_sender import (
     TelegramMessageSender,
 )
-from family_culture_bot.presentation.schedule.weekly_schedule import (
+from family_activities.presentation.schedule.weekly_schedule import (
     run_weekly_schedule,
 )
 

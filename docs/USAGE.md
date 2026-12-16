@@ -84,7 +84,7 @@ La persona titular consulta el resumen desde la línea de órdenes, con acceso a
 la base; ningún comando de Telegram lo muestra:
 
 ```sh
-python -m family_culture_bot llm-usage [--days N]
+python -m family_activities llm-usage [--days N]
 ```
 
 `N` va de 1 a 90 y por defecto es 7. Solo hace falta `DATABASE_PATH`. Para cada

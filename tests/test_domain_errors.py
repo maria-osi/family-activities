@@ -1,6 +1,6 @@
 import pytest
 
-from family_culture_bot.domain.errors import (
+from family_activities.domain.errors import (
     DomainError,
     ErrorKind,
     ErrorLabel,

@@ -5,16 +5,16 @@ from http.client import HTTPException
 
 import pytest
 
-from family_culture_bot.application.answer_activity_question import (
+from family_activities.application.answer_activity_question import (
     ClarificationRequest,
     ClarificationTopic,
     InterpretedActivityQuestion,
     QueryInterpreterError,
     QueryInterpreterFailure,
 )
-from family_culture_bot.domain.activity_question import AreaMap
-from family_culture_bot.infrastructure.groq import groq_query_interpreter as module
-from family_culture_bot.infrastructure.groq.groq_query_interpreter import (
+from family_activities.domain.activity_question import AreaMap
+from family_activities.infrastructure.groq import groq_query_interpreter as module
+from family_activities.infrastructure.groq.groq_query_interpreter import (
     DEFAULT_GROQ_MODEL,
     GroqQueryInterpreter,
 )

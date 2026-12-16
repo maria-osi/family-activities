@@ -5,16 +5,16 @@ from pathlib import Path
 
 import pytest
 
-from family_culture_bot import __main__ as root
-from family_culture_bot.application.answer_activity_question import (
+from family_activities import __main__ as root
+from family_activities.application.answer_activity_question import (
     QueryInterpreterFailure,
 )
-from family_culture_bot.application.llm_usage_recorder import LlmUsage
-from family_culture_bot.domain.llm_provider import LlmProvider
-from family_culture_bot.domain.llm_usage_cost import LlmPrice
-from family_culture_bot.infrastructure.sqlite.database import SqliteDatabase
-from family_culture_bot.infrastructure.sqlite.llm_usage_log import SqliteLlmUsageLog
-from family_culture_bot.presentation.cli.llm_usage_summary import (
+from family_activities.application.llm_usage_recorder import LlmUsage
+from family_activities.domain.llm_provider import LlmProvider
+from family_activities.domain.llm_usage_cost import LlmPrice
+from family_activities.infrastructure.sqlite.database import SqliteDatabase
+from family_activities.infrastructure.sqlite.llm_usage_log import SqliteLlmUsageLog
+from family_activities.presentation.cli.llm_usage_summary import (
     parse_llm_usage_days,
 )
 

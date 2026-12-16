@@ -1,16 +1,16 @@
 from datetime import date
 
-from family_culture_bot.application.change_plan import (
+from family_activities.application.change_plan import (
     add_activity_to_plan,
     clear_plan,
     remove_activity_from_plan,
 )
-from family_culture_bot.application.find_cultural_activities import (
+from family_activities.application.find_cultural_activities import (
     ActivitySearchResult,
     CulturalActivitySummary,
 )
-from family_culture_bot.application.planned_activities import PlannedActivity
-from family_culture_bot.domain.weekly_delivery import find_activity_reference
+from family_activities.application.planned_activities import PlannedActivity
+from family_activities.domain.weekly_delivery import find_activity_reference
 
 CHAT = 424242
 ACTIVITY = CulturalActivitySummary(

@@ -3,15 +3,15 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from family_culture_bot.application.find_cultural_activities import (
+from family_activities.application.find_cultural_activities import (
     ActivitySearchResult,
 )
-from family_culture_bot.application.send_weekly_recommendations import (
+from family_activities.application.send_weekly_recommendations import (
     MessageDeliveryError,
     WeeklyDeliveryOutcome,
     send_weekly_recommendations,
 )
-from family_culture_bot.presentation.schedule.weekly_schedule import (
+from family_activities.presentation.schedule.weekly_schedule import (
     ScheduleConfigError,
     find_next_run,
     parse_send_time,

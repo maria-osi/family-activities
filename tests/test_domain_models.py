@@ -5,8 +5,8 @@ from traceback import format_exception
 
 import pytest
 
-from family_culture_bot.domain.errors import DomainError
-from family_culture_bot.domain.models import CulturalActivity, SearchFilters
+from family_activities.domain.errors import DomainError
+from family_activities.domain.models import CulturalActivity, SearchFilters
 
 DAY = date(2026, 12, 12)
 PREVIOUS_DAY = date(2026, 12, 11)

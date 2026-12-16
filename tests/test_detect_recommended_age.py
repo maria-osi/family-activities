@@ -1,6 +1,6 @@
 import pytest
 
-from family_culture_bot.domain.detect_recommended_age import (
+from family_activities.domain.detect_recommended_age import (
     RecommendedAge,
     detect_recommended_age,
 )

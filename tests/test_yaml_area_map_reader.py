@@ -3,9 +3,9 @@ from traceback import format_exception
 
 import pytest
 
-from family_culture_bot.domain.activity_question import AreaMap
-from family_culture_bot.domain.errors import DomainError, ErrorKind
-from family_culture_bot.infrastructure.profiles.yaml_area_map_reader import (
+from family_activities.domain.activity_question import AreaMap
+from family_activities.domain.errors import DomainError, ErrorKind
+from family_activities.infrastructure.profiles.yaml_area_map_reader import (
     YamlAreaMapReader,
 )
 

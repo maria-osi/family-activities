@@ -1,7 +1,7 @@
 services:
   bot:
     build: .
-    image: family-culture-bot
+    image: family-activities
     # Variables secretas: copia .env.example a .env y rellénalo. El proceso no
     # lee .env por sí mismo; Compose las inyecta en el contenedor.
     env_file: .env

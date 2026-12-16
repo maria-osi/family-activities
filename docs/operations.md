@@ -39,7 +39,7 @@ Telegram desde el entorno de Railway y muestra únicamente `id`, `username` y
 `first_name`. El comando o script debe leer `TELEGRAM_BOT_TOKEN` del entorno sin
 imprimirlo ni interpolarlo en una salida visible.
 
-1. Conecta `maria-osi/family-culture-bot`, rama `main`.
+1. Conecta `maria-osi/family-activities`, rama `main`.
 2. Selecciona la región europea y conserva una sola réplica.
 3. Monta un volumen en `/data`.
 4. Crea `TELEGRAM_BOT_TOKEN`, `LLM_KEY_MASTER_KEY`, `CONTROLLER_CONTACT` y
@@ -54,7 +54,7 @@ No copies valores de Railway a Git, logs, capturas ni incidencias.
 
 ## Despliegue
 
-`Dockerfile` instala el paquete y ejecuta `python -m family_culture_bot`.
+`Dockerfile` instala el paquete y ejecuta `python -m family_activities`.
 `railway.toml` selecciona Dockerfile, una réplica y reinicio ante fallo. La
 región y el volumen son recursos del proyecto y se verifican en Railway.
 
@@ -122,7 +122,7 @@ Para ver el resumen de consumo de IA, abre una consola en el contenedor del
 servicio en Railway y ejecuta:
 
 ```sh
-docker-entrypoint.sh python -m family_culture_bot llm-usage --days 7
+docker-entrypoint.sh python -m family_activities llm-usage --days 7
 ```
 
 El entrypoint baja al usuario `bot` antes de lanzar Python. Ejecutado

@@ -61,7 +61,7 @@ SQLite guarda:
   `006_add_activity_catalog.sql`), sin datos de las familias.
 
 Las migraciones numeradas están en
-`src/family_culture_bot/infrastructure/sqlite/migrations/` y se aplican al
+`src/family_activities/infrastructure/sqlite/migrations/` y se aplican al
 arrancar. El directorio padre de `DATABASE_PATH` debe existir y ser escribible:
 el proceso no lo crea para evitar una base efímera si falta el volumen.
 La migración `002_add_llm_provider.sql` asigna Groq a las cuentas que ya tenían

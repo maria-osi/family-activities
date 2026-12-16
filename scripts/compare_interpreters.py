@@ -12,16 +12,16 @@ import sys
 import time
 from pathlib import Path
 
-from family_culture_bot.application.llm_usage_recorder import LlmUsage
-from family_culture_bot.infrastructure.groq.groq_query_interpreter import (
+from family_activities.application.llm_usage_recorder import LlmUsage
+from family_activities.infrastructure.groq.groq_query_interpreter import (
     DEFAULT_GROQ_MODEL,
     GroqQueryInterpreter,
 )
-from family_culture_bot.infrastructure.openai.openai_query_interpreter import (
+from family_activities.infrastructure.openai.openai_query_interpreter import (
     DEFAULT_OPENAI_MODEL,
     OpenAIQueryInterpreter,
 )
-from family_culture_bot.infrastructure.profiles.yaml_area_map_reader import (
+from family_activities.infrastructure.profiles.yaml_area_map_reader import (
     YamlAreaMapReader,
 )
 

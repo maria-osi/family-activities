@@ -4,8 +4,8 @@ from decimal import Decimal
 
 import pytest
 
-from family_culture_bot.domain.models import CulturalActivity, SearchFilters
-from family_culture_bot.domain.select_cultural_activities import (
+from family_activities.domain.models import CulturalActivity, SearchFilters
+from family_activities.domain.select_cultural_activities import (
     find_proximity_level,
     select_cultural_activities,
 )

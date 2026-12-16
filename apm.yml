@@ -1,6 +1,6 @@
-name: Family_culture_bot
+name: Family_activities
 version: 1.0.0
-description: APM project for Family_culture_bot
+description: APM project for Family_activities
 author: Maria
 # Which agent platforms to deploy to.
 # Resolution order: --target flag > this field > auto-detect from filesystem.

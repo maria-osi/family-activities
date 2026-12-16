@@ -2,7 +2,7 @@
 
 ## Descripción
 
-Family Culture Bot descubre actividades culturales infantiles, responde
+Family activities descubre actividades culturales infantiles, responde
 preguntas en Telegram y envía un resumen semanal. Se ejecuta en Railway con una
 sola réplica, long polling y SQLite persistente.
 
@@ -52,7 +52,7 @@ en horario de Madrid.
 Railway conserva logs técnicos 7 días en Hobby. El bot registra categorías de
 fallo sin identificadores, preguntas ni secretos. La persona titular revisa
 reinicios, fallos de entrega y de actualización, y aplica la guía de incidentes.
-También revisa el resumen de consumo de IA (`python -m family_culture_bot
+También revisa el resumen de consumo de IA (`python -m family_activities
 llm-usage`): llamadas, fallos por tipo, latencia, tokens y coste estimado por
 día y proveedor, a partir de totales diarios que la base conserva 90 días.
 

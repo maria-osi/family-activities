@@ -4,14 +4,14 @@ from traceback import format_exception
 
 import pytest
 
-from family_culture_bot.application.check_message_rate import RateVerdict
-from family_culture_bot.application.compose_chat_answer import ChatGuide
-from family_culture_bot.application.find_chat_step import ChatStep
-from family_culture_bot.application.send_weekly_recommendations import (
+from family_activities.application.check_message_rate import RateVerdict
+from family_activities.application.compose_chat_answer import ChatGuide
+from family_activities.application.find_chat_step import ChatStep
+from family_activities.application.send_weekly_recommendations import (
     MessageDeliveryError,
 )
-from family_culture_bot.presentation.telegram import telegram_updates
-from family_culture_bot.presentation.telegram.telegram_updates import (
+from family_activities.presentation.telegram import telegram_updates
+from family_activities.presentation.telegram.telegram_updates import (
     MAX_QUESTION_LENGTH,
     ChatActions,
     TelegramTokenRejectedError,

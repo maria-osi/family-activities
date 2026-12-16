@@ -7,7 +7,7 @@ from pathlib import Path
 def test_module_fails_closed_without_configuration(tmp_path: Path) -> None:
     environment = {key: os.environ[key] for key in ("SYSTEMROOT",) if key in os.environ}
     result = subprocess.run(
-        [sys.executable, "-I", "-X", "utf8", "-m", "family_culture_bot"],
+        [sys.executable, "-I", "-X", "utf8", "-m", "family_activities"],
         cwd=tmp_path,
         env=environment,
         capture_output=True,

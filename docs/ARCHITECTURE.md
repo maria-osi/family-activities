@@ -1,4 +1,4 @@
-# Arquitectura de Family Culture Bot
+# Arquitectura de Family activities
 
 ## Propósito
 

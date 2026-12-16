@@ -1,10 +1,10 @@
 from datetime import date
 
-from family_culture_bot.domain.models import CulturalActivity, SearchFilters
-from family_culture_bot.domain.select_cultural_activities import (
+from family_activities.domain.models import CulturalActivity, SearchFilters
+from family_activities.domain.select_cultural_activities import (
     select_cultural_activities,
 )
-from family_culture_bot.domain.walking_distance import (
+from family_activities.domain.walking_distance import (
     find_distance_km,
     is_madrid_point,
 )

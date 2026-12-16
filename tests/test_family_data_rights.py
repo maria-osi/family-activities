@@ -14,21 +14,21 @@ from test_family_accounts_flow import (
     save_key,
 )
 
-from family_culture_bot.application.answer_family_question import answer_family_question
-from family_culture_bot.application.export_family_data import export_family_data
-from family_culture_bot.application.restrict_family_processing import (
+from family_activities.application.answer_family_question import answer_family_question
+from family_activities.application.export_family_data import export_family_data
+from family_activities.application.restrict_family_processing import (
     restrict_family_processing,
     resume_family_processing,
 )
-from family_culture_bot.infrastructure.crypto.aes_gcm_llm_key_cipher import (
+from family_activities.infrastructure.crypto.aes_gcm_llm_key_cipher import (
     AesGcmLlmKeyCipher,
 )
-from family_culture_bot.infrastructure.sqlite.database import SqliteDatabase
-from family_culture_bot.infrastructure.sqlite.delivery_log import SqliteDeliveryLog
-from family_culture_bot.infrastructure.sqlite.family_accounts import (
+from family_activities.infrastructure.sqlite.database import SqliteDatabase
+from family_activities.infrastructure.sqlite.delivery_log import SqliteDeliveryLog
+from family_activities.infrastructure.sqlite.family_accounts import (
     SqliteFamilyAccounts,
 )
-from family_culture_bot.infrastructure.sqlite.planned_activities import (
+from family_activities.infrastructure.sqlite.planned_activities import (
     SqlitePlannedActivities,
 )
 

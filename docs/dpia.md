@@ -148,7 +148,7 @@ tabla `llm_usage_daily` de su base.
   de atender sobre ellos los derechos que exigirían identificar a la familia. La
   oposición se ejerce por el contacto de `CONTROLLER_CONTACT`.
 - **Acceso:** el resumen se consulta solo desde la línea de órdenes con acceso a
-  la base (`python -m family_culture_bot llm-usage`); ningún comando de Telegram
+  la base (`python -m family_activities llm-usage`); ningún comando de Telegram
   lo muestra.
 - **Transparencia y registro (RGPD 13 y 30):** el aviso del alta y la descripción del perfil
   (versión `2026-12-15-llm-usage`) describe estos totales y su plazo. La titular
