@@ -9,7 +9,7 @@ interesan se guardan en su agenda con un botón.
   <img src="docs/assets/bot-telegram.png" width="720" alt="Chat de Telegram: a la pregunta sobre actividades de la semana en Hortaleza, el bot responde con dos fichas agrupadas por día, con hora, lugar, precio, edad recomendada, enlace y un botón para añadir cada una a la agenda">
 </p>
 
-- [Presentación del proyecto](docs/ACTUAL-presentacion-10min-v2-family-activities.pptx) (PowerPoint)
+- [Presentación del proyecto](docs/presentacion-12min-family-activities.pptx) (PowerPoint)
 - [Guía de uso completa](docs/USAGE.md)
 - [Arquitectura](docs/ARCHITECTURE.md)
 
