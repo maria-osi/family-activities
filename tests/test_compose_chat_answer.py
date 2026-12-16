@@ -340,3 +340,26 @@ def test_a_walking_search_says_the_criterion_in_the_title() -> None:
     )
 
     assert "a unos 30 minutos andando:" in message.plain_text
+
+
+def test_unconfirmed_age_has_its_own_section_after_confirmed_ones() -> None:
+    confirmed = replace(ACTIVITY, title="Con edad", min_age_years=6)
+    family = replace(ACTIVITY, title="Familiar", age_unconfirmed=True)
+
+    text = activity_text(confirmed, family, replace(family, title="Otra"))
+
+    section = text.index("👪 PARA FAMILIAS, EDAD SIN CONFIRMAR")
+    assert text.index("Con edad") < section < text.index("Familiar")
+    assert text.count("EDAD SIN CONFIRMAR") == 1
+    assert text.count("📅 JUEVES 10 DE DICIEMBRE") == 2
+    assert "👶 sin confirmar" in text[section:]
+    assert "EDAD SIN CONFIRMAR" not in activity_text(confirmed)
+
+
+def test_ongoing_activity_shows_the_asked_day_and_not_its_first_one() -> None:
+    ongoing = replace(ACTIVITY, start_date=date(2026, 10, 1), session_date=SATURDAY)
+
+    text = activity_text(ongoing, start=SATURDAY, end=SATURDAY)
+
+    assert "📅 SÁBADO 12 DE DICIEMBRE" in text
+    assert "OCTUBRE" not in text

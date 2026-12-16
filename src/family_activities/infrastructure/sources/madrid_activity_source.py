@@ -28,6 +28,8 @@ _LIBRARIES_AGENDA_PATH = (
 _ACTIVITY_HOST = "www.madrid.es"
 _CITY_SOURCE_NAME = "Ayuntamiento de Madrid"
 _LIBRARIES_SOURCE_NAME = "Bibliotecas Municipales de Madrid"
+_FAMILY_AUDIENCES = frozenset({"niños", "familias"})
+_WEEKDAYS = ("MO", "TU", "WE", "TH", "FR", "SA", "SU")
 _TIMEOUT_SECONDS = 10
 _MAX_RESPONSE_BYTES = 8 * 1024 * 1024
 
@@ -102,6 +104,42 @@ def _location(value: object) -> tuple[float | None, float | None]:
     return None, None
 
 
+def _is_for_families(value: object) -> bool:
+    if not isinstance(value, str):
+        return False
+    audiences = {name.strip().casefold() for name in value.split(",")}
+    return not _FAMILY_AUDIENCES.isdisjoint(audiences)
+
+
+def _weekdays(value: object) -> tuple[int, ...]:
+    """Días con sesión; ninguno si la repetición no es la semanal simple."""
+    if (
+        not isinstance(value, dict)
+        or value.get("frequency") != "WEEKLY"
+        or value.get("interval") != 1
+        or not isinstance(value.get("days"), str)
+    ):
+        return ()
+    names = [name.strip() for name in value["days"].split(",")]
+    if not all(name in _WEEKDAYS for name in names):
+        return ()
+    return tuple(sorted({_WEEKDAYS.index(name) for name in names}))
+
+
+def _excluded_dates(value: object) -> tuple[date, ...]:
+    """Lee «24/12/2026;1/1/2027;»; ignora lo que no sea una fecha."""
+    if not isinstance(value, str):
+        return ()
+    found = set()
+    for text in value.split(";"):
+        try:
+            day, month, year = (int(part) for part in text.split("/"))
+            found.add(date(year, month, day))
+        except ValueError:
+            continue
+    return tuple(sorted(found))
+
+
 def _municipal_link(value: object) -> str:
     link = _required_text(value)
     if "\\" in link or any(
@@ -144,6 +182,9 @@ def _activity_summary(entry: object, source_name: str) -> CulturalActivitySummar
         max_age_years=age.max_years if age else None,
         latitude=latitude,
         longitude=longitude,
+        is_for_families=_is_for_families(event.get("audience")),
+        weekdays=_weekdays(event.get("recurrence")),
+        excluded_dates=_excluded_dates(event.get("excluded-days")),
     )
     return CulturalActivitySummary(
         title=activity.title,
@@ -159,6 +200,9 @@ def _activity_summary(entry: object, source_name: str) -> CulturalActivitySummar
         max_age_years=activity.max_age_years,
         latitude=latitude,
         longitude=longitude,
+        is_for_families=activity.is_for_families,
+        weekdays=activity.weekdays,
+        excluded_dates=activity.excluded_dates,
     )
 
 

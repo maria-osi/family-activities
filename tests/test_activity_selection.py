@@ -4,9 +4,12 @@ from decimal import Decimal
 
 import pytest
 
+from family_activities.domain.errors import DomainError
+from family_activities.domain.find_session_date import find_session_date
 from family_activities.domain.models import CulturalActivity, SearchFilters
 from family_activities.domain.select_cultural_activities import (
     find_proximity_level,
+    is_age_unconfirmed,
     select_cultural_activities,
 )
 
@@ -509,3 +512,102 @@ def test_uses_only_the_level_that_exists_in_the_profile() -> None:
 
     assert _titles(only_home) == ["Casa", "Lejos", "Cerca"]
     assert _titles(only_nearby) == ["Cerca", "Lejos", "Casa"]
+
+
+@pytest.mark.parametrize(
+    ("asked", "published"),
+    [
+        ("Chamartín", "Chamartin"),
+        ("Chamberí", "Chamberi"),
+        ("Ciudad Lineal", "CiudadLineal"),
+        ("Fuencarral-El Pardo", "Fuencarral-ElPardo"),
+        ("Puente de Vallecas", "PuenteDeVallecas"),
+        ("San Blas-Canillejas", "SanBlas-Canillejas"),
+        ("Tetuán", "Tetuan"),
+        ("Vicálvaro", "Vicalvaro"),
+        ("Villa de Vallecas", "VillaDeVallecas"),
+    ],
+)
+def test_district_matches_however_the_agenda_writes_it(
+    asked: str, published: str
+) -> None:
+    activity = replace(ACTIVITY, area=published)
+
+    assert select_cultural_activities(
+        (activity,), SearchFilters(areas=(asked,)), reference_date=REFERENCE_DAY
+    ) == (activity,)
+    assert find_proximity_level(activity, SearchFilters(home_area=asked)) == 0
+    assert find_proximity_level(activity, SearchFilters(nearby_areas=(asked,))) == 1
+
+
+@pytest.mark.parametrize("ages", [{"age_years": 9}, {"age_bands": ((8, 10),)}])
+def test_family_activity_without_age_goes_last_as_unconfirmed(
+    ages: dict[str, object],
+) -> None:
+    filters = SearchFilters(**WINDOW, **ages)
+    family = replace(ACTIVITY, title="Familiar", is_for_families=True)
+    confirmed = replace(
+        ACTIVITY, title="Con edad", start_date=NEXT_DAY, min_age_years=6
+    )
+    unknown = replace(ACTIVITY, title="Sin datos")
+    other_age = replace(family, title="Otra edad", min_age_years=14)
+
+    selected = select_cultural_activities(
+        (family, unknown, other_age, confirmed), filters, reference_date=WINDOW_START
+    )
+
+    # La que indica la edad va delante aunque sea de un día posterior.
+    assert selected == (confirmed, family)
+    assert [is_age_unconfirmed(item, filters) for item in selected] == [False, True]
+    assert not is_age_unconfirmed(family, SearchFilters(**WINDOW))
+
+
+@pytest.mark.parametrize(
+    ("fields", "expected"),
+    [
+        ({"weekdays": (5,)}, REFERENCE_DAY),
+        ({"weekdays": (4, 5, 6)}, WINDOW_START),
+        ({"weekdays": (3,)}, None),
+        ({"weekdays": (5,), "excluded_dates": (REFERENCE_DAY,)}, None),
+        ({"weekdays": (5, 6), "excluded_dates": (REFERENCE_DAY,)}, NEXT_DAY),
+        ({"weekdays": (5,), "end_date": WINDOW_START}, None),
+        ({}, None),
+    ],
+)
+def test_ongoing_activity_needs_a_session_in_the_window(
+    fields: dict[str, object], expected: date | None
+) -> None:
+    ongoing = replace(
+        ACTIVITY,
+        start_date=date(2026, 10, 1),
+        **{"end_date": date(2027, 1, 31), **fields},
+    )
+
+    assert find_session_date(ongoing, WINDOW_START, WINDOW_END) == expected
+    selected = select_cultural_activities(
+        (ongoing,), SearchFilters(**WINDOW), reference_date=WINDOW_START
+    )
+    assert selected == ((ongoing,) if expected else ())
+
+
+def test_ongoing_activity_goes_after_those_that_start_that_day() -> None:
+    ongoing = replace(
+        ACTIVITY,
+        title="A en curso",
+        start_date=date(2026, 10, 1),
+        end_date=date(2027, 1, 31),
+        weekdays=(5,),
+    )
+
+    assert select_cultural_activities(
+        (ongoing, ACTIVITY), SearchFilters(**WINDOW), reference_date=WINDOW_START
+    ) == (ACTIVITY, ongoing)
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [{"weekdays": (7,)}, {"weekdays": [5]}, {"excluded_dates": ("2026-12-12",)}],
+)
+def test_rejects_invalid_sessions(fields: dict[str, object]) -> None:
+    with pytest.raises(DomainError):
+        replace(ACTIVITY, **fields)

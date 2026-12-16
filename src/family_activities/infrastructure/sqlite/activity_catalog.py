@@ -30,6 +30,9 @@ _COLUMNS = (
     "last_day",
     "latitude",
     "longitude",
+    "is_for_families",
+    "weekdays",
+    "excluded_dates",
 )
 _UPSERT = (
     "INSERT INTO activity_catalog (source_key, fingerprint, "
@@ -44,7 +47,7 @@ _UPSERT = (
 _SELECT = (
     "SELECT title, start_date, end_date, start_time, venue, area, source,"
     " source_url, min_age_years, max_age_years, price_eur, is_free,"
-    " latitude, longitude"
+    " latitude, longitude, is_for_families, weekdays, excluded_dates"
     " FROM activity_catalog WHERE source_key = ?"
     " ORDER BY start_date, COALESCE(start_time, ''), title, fingerprint"
 )
@@ -131,6 +134,9 @@ def _to_values(activity: CulturalActivitySummary) -> tuple[object, ...]:
         last_day.isoformat(),
         activity.latitude,
         activity.longitude,
+        int(activity.is_for_families),
+        ",".join(str(day) for day in activity.weekdays),
+        ",".join(day.isoformat() for day in activity.excluded_dates),
     )
 
 
@@ -150,4 +156,9 @@ def _to_activity(row: tuple) -> CulturalActivitySummary:
         is_free=None if row[11] is None else bool(row[11]),
         latitude=row[12],
         longitude=row[13],
+        is_for_families=bool(row[14]),
+        weekdays=tuple(int(day) for day in row[15].split(",") if day),
+        excluded_dates=tuple(
+            date.fromisoformat(day) for day in row[16].split(",") if day
+        ),
     )

@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import date
 
 from family_activities.application.change_plan import (
@@ -8,6 +9,10 @@ from family_activities.application.change_plan import (
 from family_activities.application.find_cultural_activities import (
     ActivitySearchResult,
     CulturalActivitySummary,
+)
+from family_activities.application.plan_buttons import (
+    ADD_TO_PLAN_PREFIX,
+    compose_add_to_plan_buttons,
 )
 from family_activities.application.planned_activities import PlannedActivity
 from family_activities.domain.weekly_delivery import find_activity_reference
@@ -82,3 +87,32 @@ def test_add_duplicate_remove_and_clear_plan() -> None:
 
     clear_plan(CHAT, plans=plans, sender=sender)
     assert sender.messages[-1].plain_text.startswith("✅ ¡Agenda vaciada!")
+
+
+def test_ongoing_activity_is_planned_on_the_chosen_day() -> None:
+    plans = Plans()
+    sender = Sender()
+    ongoing = replace(
+        ACTIVITY, start_date=date(2026, 10, 17), session_date=date(2026, 12, 19)
+    )
+
+    class OngoingSource:
+        def find_cultural_activities(self) -> ActivitySearchResult:
+            return ActivitySearchResult((replace(ongoing, session_date=None),), 0)
+
+    def add(reference: str) -> None:
+        add_activity_to_plan(
+            CHAT, reference, source=OngoingSource(), plans=plans, sender=sender
+        )
+
+    (button,) = compose_add_to_plan_buttons((ongoing,))
+    assert len(button.key.encode()) <= 64
+    add(button.key.removeprefix(ADD_TO_PLAN_PREFIX))
+
+    (planned,) = plans.activities.values()
+    assert planned.start_date == date(2026, 12, 19)
+    assert "sábado 19 de diciembre" in sender.messages[-1].plain_text
+
+    add(find_activity_reference(ongoing.source_url, ongoing.start_date) + ":ayer")
+    assert len(plans.activities) == 1
+    assert "ya no está disponible" in sender.messages[-1].plain_text

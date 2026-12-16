@@ -1,7 +1,9 @@
 import logging
 import sqlite3
+from contextlib import closing
 from dataclasses import replace
 from datetime import date, timedelta
+from importlib import resources
 from pathlib import Path
 
 import pytest
@@ -129,3 +131,42 @@ def test_catalog_failure_does_not_break_a_working_read(
 
     assert result.activities == source.activities
     assert "event=activity_catalog_failed" in caplog.text
+
+
+def test_catalog_keeps_audience_and_sessions(tmp_path: Path) -> None:
+    _, _, catalog, _ = build(tmp_path)
+    stored = activity(
+        "a",
+        TODAY,
+        TODAY + timedelta(days=30),
+        is_for_families=True,
+        weekdays=(0, 5),
+        excluded_dates=(date(2026, 12, 24), date(2027, 1, 1)),
+    )
+    plain = activity("b", TODAY)
+
+    catalog.save_source_activities(KEY, (stored, plain))
+
+    assert catalog.find_source_activities(KEY) == (stored, plain)
+
+
+def test_catalog_rows_saved_before_the_migration_stay_readable(tmp_path: Path) -> None:
+    path = tmp_path / "bot.db"
+    folder = resources.files("family_activities.infrastructure.sqlite") / "migrations"
+    with closing(sqlite3.connect(path)) as connection:
+        for entry in sorted(folder.iterdir(), key=lambda item: item.name):
+            if entry.name.endswith(".sql") and entry.name < "008":
+                connection.executescript(entry.read_text(encoding="utf-8"))
+        connection.execute("PRAGMA user_version = 7")
+        connection.execute(
+            "INSERT INTO activity_catalog (source_key, fingerprint, title,"
+            " start_date, venue, area, source, source_url, last_day)"
+            " VALUES (?, 'f', 'a', ?, 'Sala', 'Centro', 'Agenda',"
+            " 'https://example.test/a', ?)",
+            (KEY, TODAY.isoformat(), TODAY.isoformat()),
+        )
+        connection.commit()
+
+    catalog = SqliteActivityCatalog(SqliteDatabase(path))
+
+    assert catalog.find_source_activities(KEY) == (activity("a", TODAY),)

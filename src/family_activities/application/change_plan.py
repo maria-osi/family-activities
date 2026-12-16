@@ -3,6 +3,7 @@ from family_activities.application.find_cultural_activities import (
     ActivitySource,
     ActivitySourceError,
 )
+from family_activities.application.plan_buttons import split_plan_reference
 from family_activities.application.planned_activities import (
     PlannedActivities,
     PlannedActivity,
@@ -37,12 +38,17 @@ def add_activity_to_plan(
             ),
         )
         return
+    try:
+        activity_reference, day = split_plan_reference(reference)
+    except ValueError:
+        # Un botón alterado se trata como una actividad que no existe.
+        activity_reference, day = "", None
     found = next(
         (
             activity
             for activity in agenda.activities
             if find_activity_reference(activity.source_url, activity.start_date)
-            == reference
+            == activity_reference
         ),
         None,
     )
@@ -52,10 +58,12 @@ def add_activity_to_plan(
             RichMessage((TextSpan("🤷 Esa actividad ya no está disponible."),)),
         )
         return
+    # Una actividad en curso se guarda con el día elegido, no con el de estreno.
+    planned_day = day or found.start_date
     planned = PlannedActivity(
-        fingerprint=find_activity_fingerprint(found.source_url, found.start_date),
+        fingerprint=find_activity_fingerprint(found.source_url, planned_day),
         title=found.title,
-        start_date=found.start_date,
+        start_date=planned_day,
         end_date=found.end_date,
         start_time=found.start_time,
         venue=found.venue,

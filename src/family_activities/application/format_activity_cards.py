@@ -26,6 +26,9 @@ _VENUE_SYMBOL = "📍"
 _PRICE_SYMBOL = "💶"
 _AGE_SYMBOL = "👶"
 _LINK_SYMBOL = "🔗"
+_AGE_UNCONFIRMED_HEADING = (
+    "👪 PARA FAMILIAS, EDAD SIN CONFIRMAR\nComprueba la edad en el enlace."
+)
 _PROXIMITY_HEADINGS = (
     "🏠 En tu distrito",
     "🚶 En distritos cercanos",
@@ -102,7 +105,7 @@ def _format_price(activity: CulturalActivitySummary) -> str:
 def _format_age(activity: CulturalActivitySummary) -> str:
     low, high = activity.min_age_years, activity.max_age_years
     if low is None and high is None:
-        return _UNDETECTED
+        return _UNCONFIRMED if activity.age_unconfirmed else _UNDETECTED
     if low is None:
         return f"hasta {high} años"
     if high is None:
@@ -153,14 +156,19 @@ def format_activity_cards(
 ) -> tuple[RichMessage, tuple[CulturalActivitySummary, ...]]:
     spans = title
     included: list[CulturalActivitySummary] = []
-    previous: tuple[date, int | None] | None = None
+    previous: tuple[bool, date, int | None] | None = None
     for activity in activities:
-        group = (activity.start_date, activity.proximity)
+        group = (activity.age_unconfirmed, activity.day, activity.proximity)
         heading: tuple[TextSpan, ...] = ()
-        if previous is None or previous[0] != activity.start_date:
+        if activity.age_unconfirmed and (previous is None or not previous[0]):
             heading += (
                 TextSpan("\n\n"),
-                TextSpan(_format_day_heading(activity.start_date), bold=True),
+                TextSpan(_AGE_UNCONFIRMED_HEADING, bold=True),
+            )
+        if previous is None or previous[:2] != group[:2]:
+            heading += (
+                TextSpan("\n\n"),
+                TextSpan(_format_day_heading(activity.day), bold=True),
             )
         if activity.proximity is not None and group != previous:
             heading += (

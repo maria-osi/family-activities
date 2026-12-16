@@ -48,6 +48,12 @@ def _valid_distance(value: float | None) -> bool:
     return isinstance(value, float) and isfinite(value) and value > 0
 
 
+def _valid_weekdays(values: tuple[int, ...]) -> bool:
+    return isinstance(values, tuple) and all(
+        type(value) is int and 0 <= value <= 6 for value in values
+    )
+
+
 def _valid_terms(values: tuple[str, ...]) -> bool:
     return isinstance(values, tuple) and all(_has_text(value) for value in values)
 
@@ -141,6 +147,11 @@ class CulturalActivity:
     short_description: str | None = None
     latitude: float | None = field(default=None, repr=False)
     longitude: float | None = field(default=None, repr=False)
+    # La fuente la dirige a niños o familias, aunque no diga la edad.
+    is_for_families: bool = False
+    # Días de la semana con sesión (lunes = 0); vacío si la fuente no los publica.
+    weekdays: tuple[int, ...] = ()
+    excluded_dates: tuple[date, ...] = ()
 
     def __post_init__(self) -> None:
         required_text = (self.title, self.venue, self.area, self.source)
@@ -161,12 +172,15 @@ class CulturalActivity:
                 self.registration_deadline is not None
                 and type(self.registration_deadline) is not date
             )
+            or not _valid_weekdays(self.weekdays)
+            or not all(type(day) is date for day in self.excluded_dates)
         ):
             raise domain_error(ErrorLabel.ACTIVITY_DATES, ErrorReason.INVALID)
         if self.start_time is not None and not isinstance(self.start_time, time):
             raise domain_error(ErrorLabel.ACTIVITY_START_TIME, ErrorReason.INVALID)
         if (
-            not _valid_age(self.min_age_years)
+            type(self.is_for_families) is not bool
+            or not _valid_age(self.min_age_years)
             or not _valid_age(self.max_age_years)
             or (
                 self.min_age_years is not None

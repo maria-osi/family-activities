@@ -58,7 +58,9 @@ SQLite guarda:
   llamadas, latencia, tokens y coste estimado, sin `chat_id`, texto, clave ni
   modelo. Se registran con o sin las variables `LANGFUSE_*`;
 - catálogo de actividades de cada agenda en `activity_catalog` (migración
-  `006_add_activity_catalog.sql`), sin datos de las familias.
+  `006_add_activity_catalog.sql`), sin datos de las familias. Incluye el público,
+  los días de la semana y las fechas excluidas que publica la agenda (migración
+  `008_add_activity_audience_and_sessions.sql`).
 
 Las migraciones numeradas están en
 `src/family_activities/infrastructure/sqlite/migrations/` y se aplican al

@@ -147,3 +147,66 @@ def test_age_stays_undetected_without_text_or_with_ambiguous_text() -> None:
         summary = _find(_event(description=description))
 
         assert (summary.min_age_years, summary.max_age_years) == (None, None)
+
+
+@pytest.mark.parametrize(
+    ("audience", "expected"),
+    [
+        ("Niños", True),
+        ("Niños,Familias", True),
+        ("Familias,Mayores", True),
+        ("Mayores", False),
+        ("Jovenes", False),
+        ("", False),
+        (None, False),
+        (3, False),
+    ],
+)
+def test_reads_family_audience(audience: object, expected: bool) -> None:
+    assert _find(_event(audience=audience)).is_for_families is expected
+
+
+@pytest.mark.parametrize(
+    ("recurrence", "expected"),
+    [
+        ({"days": "SA,TU", "frequency": "WEEKLY", "interval": 1}, (1, 5)),
+        ({"days": "SA", "frequency": "WEEKLY", "interval": 2}, ()),
+        ({"days": "SA", "frequency": "MONTHLY", "interval": 1}, ()),
+        ({"days": "SA,XX", "frequency": "WEEKLY", "interval": 1}, ()),
+        ({"days": None, "frequency": "WEEKLY", "interval": 1}, ()),
+        (None, ()),
+        ("SA", ()),
+    ],
+)
+def test_reads_weekly_sessions(recurrence: object, expected: tuple[int, ...]) -> None:
+    assert _find(_event(recurrence=recurrence)).weekdays == expected
+
+
+def test_reads_excluded_dates_and_ignores_malformed_ones() -> None:
+    found = _find(_event(**{"excluded-days": "1/1/2027;24/12/2026;31/2/2027;x;"}))
+
+    assert found.excluded_dates == (date(2026, 12, 24), date(2027, 1, 1))
+
+
+def test_ongoing_family_activity_is_found_on_the_asked_saturday() -> None:
+    event = _event(
+        dtstart="2026-10-17 00:00:00.0",
+        dtend="2026-12-26 23:59:00.0",
+        audience="Familias",
+        link="https://www.madrid.es/jugar",
+        recurrence={"days": "SA", "frequency": "WEEKLY", "interval": 1},
+    )
+    payload = json.dumps({"@graph": [event]}).encode()
+    saturday = date(2026, 12, 19)
+
+    (found,) = find_cultural_activities(
+        MadridActivitySource(lambda: payload),
+        ActivitySearchFilters(
+            start_date=saturday, end_date=saturday, age_bands=((8, 10),)
+        ),
+        reference_date=date(2026, 12, 16),
+    ).activities
+
+    assert found.start_date == date(2026, 10, 17)
+    assert (found.session_date, found.day) == (saturday, saturday)
+    assert found.age_unconfirmed
