@@ -83,6 +83,10 @@ class QueryInterpreterError(RuntimeError):
 
 
 _FALLBACK_TOPICS = frozenset({ClarificationTopic.AREA, ClarificationTopic.DATE})
+# Señales de que la pregunta habla de un sitio aunque el local no lo reconozca.
+_PLACE_CUES = frozenset(
+    {"cerca", "alrededores", "voy", "vamos", "iremos", "estare", "estaremos"}
+)
 
 
 def _needs_ai(
@@ -91,9 +95,15 @@ def _needs_ai(
     """La IA ayuda si el local no entiende zona o fecha, o no sabe leer la edad."""
     if isinstance(interpreted, ClarificationRequest):
         return interpreted.topic in _FALLBACK_TOPICS
-    return interpreted.age_years is None and mentions_age(
-        normalize_question_text(question).split()
-    )
+    tokens = normalize_question_text(question).split()
+    # Sin zona reconocida pero con un sitio en la frase ("voy a Cibeles").
+    if (
+        interpreted.area is None
+        and interpreted.point is None
+        and not _PLACE_CUES.isdisjoint(tokens)
+    ):
+        return True
+    return interpreted.age_years is None and mentions_age(tokens)
 
 
 _KIND_BY_TOPIC = {
