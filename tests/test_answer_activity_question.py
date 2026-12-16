@@ -181,7 +181,7 @@ def test_question_without_area_searches_all_districts() -> None:
     assert kind is ChatAnswerKind.ACTIVITIES
     assert all(title in text for title in ("Lejos", "Cerca", "Medio", "Otro distrito"))
     assert text.index("Cerca") < text.index("Medio") < text.index("Lejos")
-    assert text.index("En tu zona") < text.index("Zonas cercanas")
+    assert text.index("En tu distrito") < text.index("En distritos cercanos")
     for private in (HOME, NEARBY):
         assert private not in text
 

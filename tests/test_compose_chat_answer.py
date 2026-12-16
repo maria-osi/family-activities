@@ -88,7 +88,7 @@ def test_cards_follow_date_then_proximity_with_generic_headings() -> None:
     text = activity_text(near, far, later, start=THURSDAY, end=FRIDAY)
 
     assert text.index("Cercana") < text.index("Lejana") < text.index("Posterior")
-    assert text.index("En tu zona") < text.index("Más lejos")
+    assert text.index("En tu distrito") < text.index("En otros distritos")
     assert "Hortaleza" not in text
 
 
@@ -328,3 +328,15 @@ def test_help_lists_every_command_the_bot_handles() -> None:
 
     assert handled >= {"/borrar", "/clave", "/configuracion", "/agenda"}
     assert {command for command in handled if command not in text} == set()
+
+
+def test_a_walking_search_says_the_criterion_in_the_title() -> None:
+    message = compose_activity_answer(
+        ChatAnswerKind.ACTIVITIES,
+        (ACTIVITY,),
+        date(2026, 12, 19),
+        date(2026, 12, 19),
+        walking=True,
+    )
+
+    assert "a unos 30 minutos andando:" in message.plain_text
