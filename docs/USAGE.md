@@ -50,6 +50,10 @@ Si la agenda dirige una actividad a «Niños» o «Familias» pero no dice la ed
 bot la muestra al final, bajo «Para familias, edad sin confirmar». Si no dice ni la
 edad ni ese público, la descarta cuando la búsqueda pide una edad.
 
+Con una edad escrita en la pregunta solo salen las actividades cuya edad publicada
+la incluye. Si no hay ninguna, la primera línea avisa de que no se ha detectado
+ninguna para esa edad y propone las de edad sin confirmar.
+
 Una actividad que ya había empezado aparece si se celebra alguno de los días
 pedidos, según los días de la semana y las fechas excluidas que publica la agenda.
 Sale una sola vez, en el primer día que coincide, detrás de las que empiezan ese día
@@ -62,8 +66,8 @@ también para el modo libre y el envío semanal.
 Cuando ni el intérprete local ni la IA sacan una zona o una fecha, y la familia
 tiene IA activa, el bot no pide aclaración: la IA lee la pregunta entera y
 contesta en texto libre, por ejemplo «algo tranquilo para un día de lluvia».
-- El bot busca en la agenda municipal los próximos 14 días, filtra por las
-  franjas de edad del perfil, reparte el cupo entre los días y pasa a la IA unas
+- El bot busca en la agenda municipal los próximos 14 días, filtra por la edad
+  de la pregunta o, si no la dice, por las franjas del perfil, reparte el cupo entre los días y pasa a la IA unas
   40 fichas con un identificador corto. La IA recibe la pregunta y esas fichas
   públicas; no recibe el perfil, la edad guardada ni el `chat_id`.
 - La IA solo puede recomendar fichas de esa lista. El bot descarta los

@@ -230,6 +230,7 @@ def answer_activity_question(
             partial_failure=partial_failure,
             ai_interpreted=ai_interpreted,
             walking=interpreted.point is not None,
+            requested_age=interpreted.age_years,
         ),
     )
     return kind

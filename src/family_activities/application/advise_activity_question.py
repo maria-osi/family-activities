@@ -19,6 +19,8 @@ from family_activities.application.find_family_search_profile import (
     FamilyProfileSummary,
 )
 from family_activities.application.send_weekly_recommendations import MessageSender
+from family_activities.domain.activity_question import normalize_question_text
+from family_activities.domain.question_age import find_question_age
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -91,13 +93,16 @@ def answer_free_question(
     públicos de la agenda. Lanza `QueryInterpreterError` si la IA falla.
     """
     end_date = today + timedelta(days=ADVICE_WINDOW_DAYS)
+    # La edad escrita en la pregunta sustituye a la del perfil.
+    age_years = find_question_age(normalize_question_text(question).split())
     try:
         result = find_cultural_activities(
             source,
             ActivitySearchFilters(
                 start_date=today,
                 end_date=end_date,
-                age_bands=profile.child_age_bands,
+                age_years=age_years,
+                age_bands=() if age_years is not None else profile.child_age_bands,
             ),
             reference_date=today,
         )
@@ -133,5 +138,8 @@ def answer_free_question(
     recommended = sorted(
         chosen[:MAX_RECOMMENDED], key=lambda activity: activity.age_unconfirmed
     )
-    sender.send_message(chat_id, compose_free_answer(advice.text, tuple(recommended)))
+    answer = compose_free_answer(
+        advice.text, tuple(recommended), requested_age=age_years
+    )
+    sender.send_message(chat_id, answer)
     return ChatAnswerKind.FREE_ANSWER
