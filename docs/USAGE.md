@@ -53,6 +53,8 @@ edad ni ese público, la descarta cuando la búsqueda pide una edad.
 Con una edad escrita en la pregunta solo salen las actividades cuya edad publicada
 la incluye. Si no hay ninguna, la primera línea avisa de que no se ha detectado
 ninguna para esa edad y propone las de edad sin confirmar.
+Si la búsqueda no da ninguna ficha, el mensaje dice la zona y la edad buscadas
+de la pregunta.
 
 Una actividad que ya había empezado aparece si se celebra alguno de los días
 pedidos, según los días de la semana y las fechas excluidas que publica la agenda.

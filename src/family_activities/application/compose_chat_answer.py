@@ -124,16 +124,36 @@ def _format_title(start_date: date, end_date: date, walking: bool) -> TextSpan:
     return TextSpan(title + ":", bold=True)
 
 
+def _format_years(age: int) -> str:
+    return f"{age} {'año' if age == 1 else 'años'}"
+
+
+def _no_matches_text(area: str | None, requested_age: int | None, walking: bool) -> str:
+    """Dice qué zona y edad se han buscado, para saber qué cambiar."""
+    if requested_age is None and area is None and not walking:
+        return _ANSWER_TEXTS[ChatAnswerKind.NO_MATCHES]
+    searched = ""
+    if walking:
+        searched += " a unos 30 minutos andando"
+    elif area is not None:
+        searched += f" en {area}"
+    if requested_age is not None:
+        searched += f" para {_format_years(requested_age)}"
+    hint = "otro día" if area is None or walking else "otro día o sin la zona"
+    return (
+        f"🤷 No he encontrado actividades{searched} en esas fechas. ¡Prueba con {hint}!"
+    )
+
+
 def _missing_age_spans(
     activities: tuple[CulturalActivitySummary, ...], requested_age: int | None
 ) -> tuple[TextSpan, ...]:
     """Primera línea cuando ninguna ficha confirma la edad pedida."""
     if requested_age is None or not all(item.age_unconfirmed for item in activities):
         return ()
-    years = "año" if requested_age == 1 else "años"
     return (
         TextSpan(
-            f"👶 No he detectado actividades para {requested_age} {years}. "
+            f"👶 No he detectado actividades para {_format_years(requested_age)}. "
             "Te propongo estas, con la edad sin confirmar.\n\n"
         ),
     )
@@ -150,6 +170,7 @@ def compose_activity_answer(
     ai_unavailable: bool = False,
     walking: bool = False,
     requested_age: int | None = None,
+    area: str | None = None,
 ) -> RichMessage:
     notice = (
         (TextSpan("\n\n" + PARTIAL_FAILURE_NOTICE),)
@@ -161,7 +182,12 @@ def compose_activity_answer(
     if ai_interpreted:
         notice += (TextSpan("\n\n" + AI_INTERPRETATION_NOTICE),)
     if kind is not ChatAnswerKind.ACTIVITIES:
-        return RichMessage((TextSpan(_ANSWER_TEXTS[kind]),) + notice)
+        text = (
+            _no_matches_text(area, requested_age, walking)
+            if kind is ChatAnswerKind.NO_MATCHES
+            else _ANSWER_TEXTS[kind]
+        )
+        return RichMessage((TextSpan(text),) + notice)
     if not activities:
         raise ValueError("Una respuesta con fichas necesita al menos una ficha.")
     message, included = format_activity_cards(

@@ -377,3 +377,34 @@ def test_first_line_warns_when_no_card_confirms_the_requested_age(
 
     first_line = message.plain_text.splitlines()[0]
     assert ("No he detectado actividades para 4 años" in first_line) is warned
+
+
+@pytest.mark.parametrize(
+    ("options", "expected"),
+    [
+        (
+            {"area": "Latina", "requested_age": 1},
+            "en Latina para 1 año en esas fechas. ¡Prueba con otro día o sin la zona!",
+        ),
+        (
+            {"area": "Latina"},
+            "en Latina en esas fechas. ¡Prueba con otro día o sin la zona!",
+        ),
+        (
+            {"requested_age": 8},
+            "para 8 años en esas fechas. ¡Prueba con otro día!",
+        ),
+        (
+            {"area": "Centro", "walking": True},
+            "a unos 30 minutos andando en esas fechas. ¡Prueba con otro día!",
+        ),
+    ],
+)
+def test_no_matches_says_what_was_searched(options: dict, expected: str) -> None:
+    today = date(2026, 12, 17)
+
+    message = compose_activity_answer(
+        ChatAnswerKind.NO_MATCHES, (), today, today, **options
+    )
+
+    assert message.plain_text == f"🤷 No he encontrado actividades {expected}"

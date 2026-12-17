@@ -231,6 +231,7 @@ def answer_activity_question(
             ai_interpreted=ai_interpreted,
             walking=interpreted.point is not None,
             requested_age=interpreted.age_years,
+            area=interpreted.area,
         ),
     )
     return kind
