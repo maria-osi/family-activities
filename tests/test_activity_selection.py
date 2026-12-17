@@ -540,11 +540,8 @@ def test_district_matches_however_the_agenda_writes_it(
     assert find_proximity_level(activity, SearchFilters(nearby_areas=(asked,))) == 1
 
 
-@pytest.mark.parametrize("ages", [{"age_years": 9}, {"age_bands": ((8, 10),)}])
-def test_family_activity_without_age_goes_last_as_unconfirmed(
-    ages: dict[str, object],
-) -> None:
-    filters = SearchFilters(**WINDOW, **ages)
+def test_family_activity_without_age_goes_last_as_unconfirmed() -> None:
+    filters = SearchFilters(**WINDOW, age_bands=((8, 10),))
     family = replace(ACTIVITY, title="Familiar", is_for_families=True)
     confirmed = replace(
         ACTIVITY, title="Con edad", start_date=NEXT_DAY, min_age_years=6
@@ -560,6 +557,23 @@ def test_family_activity_without_age_goes_last_as_unconfirmed(
     assert selected == (confirmed, family)
     assert [is_age_unconfirmed(item, filters) for item in selected] == [False, True]
     assert not is_age_unconfirmed(family, SearchFilters(**WINDOW))
+
+
+@pytest.mark.parametrize(
+    ("minimum", "expected"), [(6, ["Con edad"]), (14, ["Familiar"])]
+)
+def test_requested_age_offers_unconfirmed_only_when_nothing_matches(
+    minimum: int, expected: list[str]
+) -> None:
+    filters = SearchFilters(**WINDOW, age_years=9)
+    family = replace(ACTIVITY, title="Familiar", is_for_families=True)
+    confirmed = replace(ACTIVITY, title="Con edad", min_age_years=minimum)
+
+    selected = select_cultural_activities(
+        (family, confirmed), filters, reference_date=WINDOW_START
+    )
+
+    assert [item.title for item in selected] == expected
 
 
 @pytest.mark.parametrize(

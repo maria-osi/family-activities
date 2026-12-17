@@ -363,3 +363,17 @@ def test_ongoing_activity_shows_the_asked_day_and_not_its_first_one() -> None:
 
     assert "📅 SÁBADO 12 DE DICIEMBRE" in text
     assert "OCTUBRE" not in text
+
+
+@pytest.mark.parametrize(("unconfirmed", "warned"), [(True, True), (False, False)])
+def test_first_line_warns_when_no_card_confirms_the_requested_age(
+    unconfirmed: bool, warned: bool
+) -> None:
+    card = replace(ACTIVITY, age_unconfirmed=unconfirmed)
+
+    message = compose_activity_answer(
+        ChatAnswerKind.ACTIVITIES, (card,), SATURDAY, SATURDAY, requested_age=4
+    )
+
+    first_line = message.plain_text.splitlines()[0]
+    assert ("No he detectado actividades para 4 años" in first_line) is warned

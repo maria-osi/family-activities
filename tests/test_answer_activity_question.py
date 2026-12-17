@@ -938,3 +938,26 @@ def test_a_place_the_local_does_not_know_goes_to_the_ai(monkeypatch) -> None:
     )
 
     assert ai.calls == 1
+
+
+def test_free_mode_uses_the_age_in_the_question_instead_of_the_profile() -> None:
+    toddler = replace(card("Bebés", HOME), min_age_years=0, max_age_years=3)
+    older = replace(card("Mayores", HOME), min_age_years=8)
+    unknown = replace(card("Sin edad", HOME), min_age_years=None, is_for_families=True)
+    advisor = Advisor(ActivityAdvice("Mira esto.", ()))
+    unresolved = ClarificationRequest(ClarificationTopic.DATE)
+
+    answer_activity_question(
+        "algo tranquilo para 10 años",
+        chat_id=CHAT_ID,
+        interpreter=Interpreter(unresolved),
+        fallback_interpreter=Interpreter(unresolved),
+        advisor=advisor,
+        source=Source(ActivitySearchResult((toddler, older, unknown), 0)),
+        sender=Sender(),
+        profile=PROFILE,
+        today=MONDAY,
+    )
+
+    ((_, candidates),) = advisor.calls
+    assert [item.activity.title for item in candidates] == ["Mayores"]

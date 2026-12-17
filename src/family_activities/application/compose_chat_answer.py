@@ -124,6 +124,21 @@ def _format_title(start_date: date, end_date: date, walking: bool) -> TextSpan:
     return TextSpan(title + ":", bold=True)
 
 
+def _missing_age_spans(
+    activities: tuple[CulturalActivitySummary, ...], requested_age: int | None
+) -> tuple[TextSpan, ...]:
+    """Primera línea cuando ninguna ficha confirma la edad pedida."""
+    if requested_age is None or not all(item.age_unconfirmed for item in activities):
+        return ()
+    years = "año" if requested_age == 1 else "años"
+    return (
+        TextSpan(
+            f"👶 No he detectado actividades para {requested_age} {years}. "
+            "Te propongo estas, con la edad sin confirmar.\n\n"
+        ),
+    )
+
+
 def compose_activity_answer(
     kind: ChatAnswerKind,
     activities: tuple[CulturalActivitySummary, ...],
@@ -134,6 +149,7 @@ def compose_activity_answer(
     ai_interpreted: bool = False,
     ai_unavailable: bool = False,
     walking: bool = False,
+    requested_age: int | None = None,
 ) -> RichMessage:
     notice = (
         (TextSpan("\n\n" + PARTIAL_FAILURE_NOTICE),)
@@ -149,7 +165,8 @@ def compose_activity_answer(
     if not activities:
         raise ValueError("Una respuesta con fichas necesita al menos una ficha.")
     message, included = format_activity_cards(
-        (_format_title(start_date, end_date, walking),),
+        _missing_age_spans(activities, requested_age)
+        + (_format_title(start_date, end_date, walking),),
         activities,
         notice=notice,
         numbered=True,
@@ -160,14 +177,20 @@ def compose_activity_answer(
 
 
 def compose_free_answer(
-    text: str, activities: tuple[CulturalActivitySummary, ...]
+    text: str,
+    activities: tuple[CulturalActivitySummary, ...],
+    *,
+    requested_age: int | None = None,
 ) -> RichMessage:
     """Texto libre de la IA y, debajo, las fichas reales que recomienda."""
     notice = (TextSpan("\n\n" + AI_FREE_ANSWER_NOTICE),)
     if not activities:
         return RichMessage((TextSpan(text),) + notice)
     message, included = format_activity_cards(
-        (TextSpan(text),), activities, notice=notice, numbered=True
+        _missing_age_spans(activities, requested_age) + (TextSpan(text),),
+        activities,
+        notice=notice,
+        numbered=True,
     )
     return RichMessage(
         message.spans, compose_add_to_plan_buttons(included), PLAN_BUTTONS_PER_ROW

@@ -237,11 +237,16 @@ def select_cultural_activities(
         ):
             representatives[session] = activity
 
+    selected = tuple(representatives.values())
+    if filters.age_years is not None:
+        # Con una edad pedida, las de edad sin confirmar solo entran si no hay otras.
+        selected = tuple(filter(_has_age, selected)) or selected
+
     home_area = _area_key(filters.home_area) if filters.home_area is not None else None
     nearby_areas = frozenset(_area_key(area) for area in filters.nearby_areas)
     return tuple(
         sorted(
-            representatives.values(),
+            selected,
             key=lambda activity: _relevance_order(
                 activity, filters, home_area, nearby_areas, reference_date
             ),
